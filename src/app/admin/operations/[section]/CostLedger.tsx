@@ -1,0 +1,44 @@
+import { db } from '@/lib/supabase';
+import { saveOperatingExpense, removeOperatingExpense } from './expense-actions';
+import styles from '../../admin.module.css';
+const categories:Record<string,string>={trainer:'트레이너 인건비',rent:'공간·임차료',marketing:'광고·마케팅',utilities:'관리·공과금',supplies:'소모품',other:'기타'};
+type Expense={id:string;expense_date:string;category:string;description:string;amount:number};
+type Marketing={spend_date:string;platform:string;spend:number};
+export default async function CostLedger({month,expenses,marketing,revenue}:{month:string;expenses:Expense[];marketing:Marketing[];revenue:number}) {
+  const year=month.slice(0,4);
+  const [annual,ads]=await Promise.all([
+    db().from('operating_expenses').select('expense_date,category,amount').gte('expense_date',year+'-01-01').lt('expense_date',String(Number(year)+1)+'-01-01').limit(10000),
+    db().from('marketing_spend_daily').select('spend_date,spend').gte('spend_date',year+'-01-01').lt('spend_date',String(Number(year)+1)+'-01-01').limit(10000),
+  ]);
+  if (annual.error || ads.error) throw new Error('연간 비용을 조회하지 못했습니다.');
+  const monthly=Array.from({length:12},(_,i)=>{
+    const key=year+'-'+String(i+1).padStart(2,'0');
+    return {month:key,operating:(annual.data??[]).filter(x=>x.expense_date.startsWith(key)).reduce((v,x)=>v+Number(x.amount),0),ads:(ads.data??[]).filter(x=>x.spend_date.startsWith(key)).reduce((v,x)=>v+Number(x.spend),0)};
+  });
+  const newTotal=expenses.reduce((v,x)=>v+Number(x.amount),0);
+  const oldAds=marketing.reduce((v,x)=>v+Number(x.spend),0);
+  const byCategory=Object.entries(categories).map(([key,label])=>({key,label,total:expenses.filter(x=>x.category===key).reduce((v,x)=>v+Number(x.amount),0)})).filter(x=>x.total);
+  return <section className={styles.block}><h2>{month} 회계상 비용</h2>
+    <p><strong>합계 {Math.round(newTotal+oldAds).toLocaleString('ko-KR')}원</strong> · 입력 비용 {Math.round(newTotal).toLocaleString('ko-KR')}원 · 기존 광고 기록 {Math.round(oldAds).toLocaleString('ko-KR')}원</p><p>배정 매출 {Math.round(revenue).toLocaleString('ko-KR')}원 · 추정 수업 손익 {Math.round(revenue-newTotal-oldAds).toLocaleString('ko-KR')}원</p>
+    <p>비용이 발생한 날짜를 기준으로 입력합니다. 결제일과 현금 지급일은 이 표에 혼합하지 않습니다. 기존 광고 집행 기록은 별도 합산되므로 같은 금액을 다시 입력하지 마세요.</p>
+    <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{byCategory.map(x=><span key={x.key} style={{padding:'6px 9px',background:'#fff0f7',borderRadius:7}}>{x.label} {Math.round(x.total).toLocaleString('ko-KR')}원</span>)}</div>
+    <h3>{year}년 월별 비용</h3><div style={{overflowX:'auto'}}><table className={styles.table}><thead><tr>{monthly.map(x=><th key={x.month}>{Number(x.month.slice(5))}월</th>)}</tr></thead><tbody><tr>{monthly.map(x=><td key={x.month} style={{background:x.month===month?'#fff0f7':undefined}}>{Math.round(x.operating+x.ads).toLocaleString('ko-KR')}원</td>)}</tr></tbody></table></div>
+    <h3>비용 입력</h3><form action={saveOperatingExpense} style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'end'}}>
+      <label>발생일<input className={styles.input} type="date" name="date" defaultValue={month+'-01'} required/></label>
+      <label>분류<select className={styles.input} name="category">{Object.entries(categories).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+      <label>내용<input className={styles.input} name="description" maxLength={200} required placeholder="비용 내용"/></label>
+      <label>금액 (원)<input className={styles.input} name="amount" type="number" min="0" max="1000000000" step="1" required/></label><button className={styles.btn}>비용 추가</button>
+    </form>
+    <h3>입력 내역</h3><div style={{overflowX:'auto'}}><table className={styles.table}><thead><tr><th>발생일</th><th>분류</th><th>내용</th><th>금액</th><th>관리</th></tr></thead><tbody>{expenses.map(x=><tr key={x.id}><td colSpan={5}>
+      <form action={saveOperatingExpense} style={{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}}>
+        <input type="hidden" name="id" value={x.id}/>
+        <input className={styles.input} name="date" type="date" defaultValue={x.expense_date} required aria-label="발생일"/>
+        <select className={styles.input} name="category" defaultValue={x.category} aria-label="분류">{Object.entries(categories).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
+        <input className={styles.input} name="description" defaultValue={x.description} maxLength={200} required aria-label="내용"/>
+        <input className={styles.input} name="amount" type="number" min="0" max="1000000000" step="1" defaultValue={x.amount} required aria-label="금액"/>
+        <button className={styles.btn}>수정</button>
+      </form><form action={removeOperatingExpense} style={{display:'inline-block',marginTop:4}}><input type="hidden" name="id" value={x.id}/><button type="submit">삭제</button></form>
+    </td></tr>)}</tbody></table></div>
+    {!expenses.length&&<p>입력된 운영 비용이 없습니다.</p>}
+  </section>;
+}

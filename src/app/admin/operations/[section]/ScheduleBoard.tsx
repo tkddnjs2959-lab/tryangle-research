@@ -5,7 +5,7 @@ import { saveSession, removeSession, moveSession, setScheduleClosure } from './a
 import styles from '../../admin.module.css';
 
 type Slot = { day: number; start: string; end: string };
-type Student = { id: string; name: string; lesson_plan: string | null; homeroom_teacher: string | null; assistant_teacher: string | null; preferred_slots: Slot[] | null };
+type Student = { id: string; name: string; lesson_plan: string | null; homeroom_teacher: string | null; assistant_teacher: string | null; preferred_slots: Slot[] | null; first_start_date: string | null };
 type Session = { id: string; lesson_date: string; start_time: string; end_time: string; teacher_name: string; student_id: string };
 const teachers = ['이주아 T', '김유리 T'];
 const colors: Record<string, string> = { '이주아 T': '#ec4899', '김유리 T': '#2563eb' };
@@ -17,7 +17,7 @@ const addHour = (time: string) => {
 };
 const localDate = (date: Date) => date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' + String(date.getDate()).padStart(2,'0');
 
-export default function ScheduleBoard({ month, sessions, students, closures }: { month: string; sessions: Session[]; students: Student[]; closures: { period_type: string; period_key: string }[] }) {
+export default function ScheduleBoard({ month, sessions, students, closures, firstLessonDates }: { month: string; sessions: Session[]; students: Student[]; closures: { period_type: string; period_key: string }[]; firstLessonDates: Record<string,string> }) {
   const [query, setQuery] = useState('');
   const [closedPeriods, setClosedPeriods] = useState(closures);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -223,11 +223,12 @@ export default function ScheduleBoard({ month, sessions, students, closures }: {
       <button type="button" onClick={() => setExpanded(expanded === lesson.key ? null : lesson.key)} aria-expanded={expanded === lesson.key} style={{ display:'block', width:'100%', textAlign:'left', background:'transparent', color:'#241521', border:0, cursor:'pointer', padding:0, lineHeight:1.45 }}>
         <strong style={{ display:'block', color:'#3a1730', overflowWrap:'anywhere', whiteSpace:'normal' }} title={people.join(' · ')}>{people.join(' · ')}{pair && people.length === 1 ? ' · 빈자리 1' : ''}</strong>
         <small style={{ display:'block', color:'#80576e', fontWeight:700, marginTop:3 }}>{label} · {lesson.teacher}</small>
+        {lesson.items.some(item => lesson.date === (names.get(item.student_id)?.first_start_date ?? firstLessonDates[item.student_id])) && <small style={{ display:'inline-block', marginTop:4, padding:'2px 6px', borderRadius:5, background:'#ffe1ed', color:'#8d1852', fontWeight:800 }}>첫 수업</small>}
       </button>
       {expanded === lesson.key && <div style={{ paddingTop:8, color:'#372332', borderTop:'1px solid #efd8e6', marginTop:8 }}>
         {lesson.items.map(item => <div key={item.id} draggable={!isLocked(item.lesson_date)} onDragStart={event => { event.stopPropagation(); if (isLocked(item.lesson_date)) { event.preventDefault(); return; } event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', 'session:' + item.id); }}>
           {names.get(item.student_id)?.name ?? '학생'} · {plans[names.get(item.student_id)?.lesson_plan ?? ''] ?? '상품 미정'}
-          <label> 담당 <select aria-label="회차 담당 선생님" defaultValue={item.teacher_name} disabled={pending || isLocked(item.lesson_date)} onChange={event => changeTeacher(item, event.target.value)}>{teachers.map(name => <option key={name} value={name}>{name === names.get(item.student_id)?.homeroom_teacher ? '담임 · ' : name === names.get(item.student_id)?.assistant_teacher ? '부담임 · ' : ''}{name}</option>)}</select></label>
+          <label> 담당 <select aria-label="회차 담당 선생님" key={item.id + '-' + item.teacher_name} value={item.teacher_name} disabled={pending || isLocked(item.lesson_date)} onChange={event => changeTeacher(item, event.target.value)}>{teachers.map(name => <option key={name} value={name}>{name === names.get(item.student_id)?.homeroom_teacher ? '담임 · ' : name === names.get(item.student_id)?.assistant_teacher ? '부담임 · ' : ''}{name}</option>)}</select></label>
           <form action={async form => { try { await removeSession(form); setRecentAssignment(previous => previous?.id === item.id ? null : previous); setRemovedIds(previous => [...previous, item.id]); router.refresh(); setNotice('배정을 취소했습니다.'); } catch { setError('배정 취소에 실패했습니다. 다시 시도해 주세요.'); } }}><input type="hidden" name="id" value={item.id}/><button type="submit" disabled={pending || isLocked(item.lesson_date)}>배정 취소</button></form>
         </div>)}
       </div>}
