@@ -155,6 +155,18 @@ export async function moveSession(form: FormData): Promise<{ ok: boolean; messag
     if (partners.error || !student.data.lesson_plan?.startsWith('pair_') || partners.data.some(row => !row.lesson_plan?.startsWith('pair_'))) return { ok: false, message: '2:1 수업 빈자리에만 함께 배정할 수 있습니다.' };
   }
   if (swapSession) {
+    const swapConflicts = await dbClient.from('lesson_sessions').select('id, student_id, start_time, end_time, teacher_name')
+      .eq('lesson_date', swapSession.lesson_date).neq('id', swapSession.id).neq('id', id)
+      .lt('start_time', swapSession.end_time).gt('end_time', swapSession.start_time);
+    if (swapConflicts.error) return { ok: false, message: '맞바꿀 선생님의 시간표를 확인하지 못했습니다.' };
+    const oldTeacherConflicts = swapConflicts.data.filter(row => row.teacher_name === session.data.teacher_name);
+    if (oldTeacherConflicts.some(row => row.start_time.slice(0,5) !== swapSession.start_time.slice(0,5) || row.end_time.slice(0,5) !== swapSession.end_time.slice(0,5)) || oldTeacherConflicts.length >= 2) {
+      return { ok: false, message: '맞바꿀 선생님의 수업 시간이 겹칩니다.' };
+    }
+    if (oldTeacherConflicts.length) {
+      const partners = await dbClient.from('coaching_students').select('id, lesson_plan').in('id', oldTeacherConflicts.map(row => row.student_id));
+      if (partners.error || partners.data.some(row => !row.lesson_plan?.startsWith('pair_'))) return { ok: false, message: '2:1 수업의 빈자리에만 함께 배정할 수 있습니다.' };
+    }
     const swapped = await dbClient.from('lesson_sessions').update({ teacher_name: session.data.teacher_name }).eq('id', swapSession.id);
     if (swapped.error) return { ok: false, message: '담임·부담임 수업을 맞바꾸지 못했습니다.' };
   }
