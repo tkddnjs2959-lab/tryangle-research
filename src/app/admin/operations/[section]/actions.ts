@@ -75,7 +75,7 @@ export async function saveSession(form: FormData): Promise<{ ok: boolean; messag
     const weekEnd = monday.toISOString().slice(0, 10);
     const assigned = await db().from('lesson_sessions').select('id, teacher_name').eq('student_id', studentId).gte('lesson_date', weekStart).lt('lesson_date', weekEnd);
     if (assigned.error) return { ok: false, message: '이번 주 배정을 확인하지 못했습니다.' };
-    if (assigned.data.some(item => item.teacher_name === teacher) || assigned.data.length >= 2) return { ok: false, message: '이번 주에는 담임과 부담임이 각각 한 번씩 수업합니다.' };
+    if (assigned.data.length >= 2) return { ok: false, message: '이번 주에는 최대 두 회차까지 배정할 수 있습니다.' };
   }
   const existing = await db().from('lesson_sessions').select('student_id, start_time, end_time, teacher_name').eq('lesson_date', date).lt('start_time', end).gt('end_time', start);
   if (existing.error) return { ok: false, message: '기존 시간표를 조회하지 못했습니다. 잠시 후 다시 시도해 주세요.' };
@@ -127,7 +127,6 @@ export async function moveSession(form: FormData): Promise<{ ok: boolean; messag
   if (student.error) return { ok: false, message: '학생 정보를 찾을 수 없습니다.' };
   if ((student.data.lesson_plan === 'one_lead' && teacher !== '이주아 T') || (student.data.lesson_plan === 'one_team' && teacher !== '김유리 T')) return { ok: false, message: '이 학생의 1:1 담당 선생님과 일치하지 않습니다.' };
 
-  let swapSession: { id: string; lesson_date: string; start_time: string; end_time: string; teacher_name: string } | null = null;
   if (student.data.lesson_plan === 'pair_twice') {
     const lead = student.data.homeroom_teacher;
     const assistant = student.data.assistant_teacher;
@@ -136,14 +135,9 @@ export async function moveSession(form: FormData): Promise<{ ok: boolean; messag
     monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
     const weekStart = monday.toISOString().slice(0, 10);
     monday.setDate(monday.getDate() + 7);
-    const assigned = await dbClient.from('lesson_sessions').select('id, lesson_date, start_time, end_time, teacher_name').eq('student_id', session.data.student_id).neq('id', id).gte('lesson_date', weekStart).lt('lesson_date', monday.toISOString().slice(0, 10));
+    const assigned = await dbClient.from('lesson_sessions').select('id').eq('student_id', session.data.student_id).neq('id', id).gte('lesson_date', weekStart).lt('lesson_date', monday.toISOString().slice(0, 10));
     if (assigned.error) return { ok: false, message: '이번 주 배정을 확인하지 못했습니다.' };
-    if (assigned.data.length >= 2) return { ok: false, message: '이번 주의 수업 회차를 확인해 주세요.' };
-    const sameTeacher = assigned.data.find(item => item.teacher_name === teacher);
-    if (sameTeacher) {
-      if (![lead, assistant].includes(session.data.teacher_name) || session.data.teacher_name === teacher) return { ok: false, message: '이번 주에는 담임과 부담임이 각각 한 번씩 수업합니다.' };
-      swapSession = sameTeacher;
-    }
+    if (assigned.data.length >= 2) return { ok: false, message: '이번 주에는 최대 두 회차까지 배정할 수 있습니다.' };
   }
   const conflicts = await dbClient.from('lesson_sessions').select('id, student_id, start_time, end_time, teacher_name').eq('lesson_date', date).neq('id', id).lt('start_time', end).gt('end_time', start);
   if (conflicts.error) return { ok: false, message: '해당 시간의 기존 수업을 확인하지 못했습니다.' };
