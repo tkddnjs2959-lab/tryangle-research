@@ -208,7 +208,7 @@ export default function ScheduleBoard({ month, sessions, students, closures, fir
     startTransition(async () => {
       try {
         const result = await moveSession(form);
-        if (!result.ok) { setError(result.message); return; }
+        if (!result.ok) { setError(result.message); router.refresh(); return; }
         router.refresh();
         setNotice('담당 선생님을 변경했습니다.');
       } catch { setError('담당 선생님을 변경하지 못했습니다.'); }
