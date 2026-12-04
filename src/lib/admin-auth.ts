@@ -1,5 +1,5 @@
 import 'server-only';
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, pbkdf2Sync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { db } from './supabase';
 import { privacyHash } from './consultation-crypto';
@@ -44,19 +44,46 @@ function safeEqual(a: string, b: string) {
   return first.length === second.length && timingSafeEqual(first, second);
 }
 
-export function checkPassword(input: string) {
-  const password = process.env.ADMIN_PASSWORD;
-  if (!password) throw new Error('ADMIN_PASSWORD 환경변수가 없습니다.');
-  return safeEqual(sign(input), sign(password));
+function passwordHash(password: string) {
+  return pbkdf2Sync(password, `tryangle-admin-password:${secret()}`, 210_000, 32, 'sha256').toString('hex');
 }
 
-export function checkAdminId(input: string) {
-  const expected = process.env.ADMIN_LOGIN_ID?.trim() || 'admin';
-  return safeEqual(sign(input.trim()), sign(expected));
+export async function authenticatePasswordAdmin(inputId: string, password: string): Promise<AdminIdentity | null> {
+  const normalizedId = inputId.trim();
+  if (!normalizedId || normalizedId.length > 120 || password.length > 1024) return null;
+  const { data, error } = await db()
+    .from('admin_accounts')
+    .select('id,auth_provider,provider_subject_hash,password_hash,display_label,role,active,revoked_at')
+    .eq('auth_provider', 'password')
+    .eq('provider_subject_hash', subjectHash('password', normalizedId))
+    .maybeSingle();
+  if (error || !data || !data.active || data.revoked_at) return null;
+  const row = data as AdminAccountRow & { password_hash?: string | null };
+  if (!row.password_hash || !safeEqual(row.password_hash, passwordHash(password))) return null;
+  return identityFromRow(row);
 }
 
-function adminId() {
-  return process.env.ADMIN_LOGIN_ID?.trim() || 'admin';
+export async function createPasswordAdminAccount(input: {
+  adminId: string;
+  displayLabel: string;
+  password: string;
+  role: 'admin' | 'viewer';
+  createdBy: string;
+}) {
+  const { data, error } = await db()
+    .from('admin_accounts')
+    .insert({
+      auth_provider: 'password',
+      provider_subject_hash: subjectHash('password', input.adminId),
+      password_hash: passwordHash(input.password),
+      display_label: input.displayLabel,
+      role: input.role,
+      created_by: input.createdBy,
+    })
+    .select('id,auth_provider,display_label,role,active,revoked_at')
+    .single();
+  if (error || !data) throw new Error(error?.message ?? '계정을 만들지 못했습니다.');
+  return identityFromRow(data as AdminAccountRow);
 }
 
 function subjectHash(provider: AdminAuthProvider, subject: string) {
@@ -116,7 +143,8 @@ export async function ensureLegacyAdminAccount(inputAdminId: string): Promise<Ad
     .insert({
       auth_provider: 'password',
       provider_subject_hash: subjectHash('password', inputAdminId),
-      display_label: adminId(),
+      password_hash: passwordHash(process.env.ADMIN_PASSWORD ?? ''),
+      display_label: inputAdminId,
       role: 'owner',
     })
     .select('id,auth_provider,display_label,role,active,revoked_at')
