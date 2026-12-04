@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createHash } from 'node:crypto';
-import { checkAdminId, checkPassword, createSession, currentAdminIdentity, destroySession, ensureLegacyAdminAccount, findActiveAdminAccountById, revokeOtherAdminSessions, type AdminRole } from '@/lib/admin-auth';
+import { authenticatePasswordAdmin, createPasswordAdminAccount, createSession, currentAdminIdentity, destroySession, revokeOtherAdminSessions, type AdminRole } from '@/lib/admin-auth';
 import { isMfaRequired, verifyAdminTotp } from '@/lib/admin-mfa';
 import { getActorAccountById, getActorKakaoRefreshToken, getActorNotificationToken, unlinkActorFromKakao } from '@/lib/actor-account';
 import { refreshKakaoAccessToken, sendKakaoMemo, unlinkKakaoUser } from '@/lib/kakao-login';
@@ -62,8 +62,45 @@ async function requireAdmin(roles: readonly AdminRole[] = ['owner', 'admin']) {
   return identity;
 }
 
-export async function login(_prev: string | null, _form: FormData): Promise<string | null> {
-  return 'Google 계정으로 로그인해주세요.';
+export async function login(_prev: string | null, form: FormData): Promise<string | null> {
+  const ip = await clientIp();
+  const locked = await lockedSeconds(ip);
+  if (locked !== null) return `로그인 시도가 잠겼습니다. ${humanizeSeconds(locked)} 후 다시 시도해주세요.`;
+  const adminId = String(form.get('adminId') ?? '').trim();
+  const password = String(form.get('password') ?? '');
+  const totp = String(form.get('totp') ?? '').trim();
+  const identity = await authenticatePasswordAdmin(adminId, password);
+  if (!identity || !verifyAdminTotp(totp)) {
+    const nextLock = await recordFailure(ip);
+    return nextLock
+      ? `로그인 시도가 잠겼습니다. ${humanizeSeconds(nextLock)} 후 다시 시도해주세요.`
+      : '아이디 또는 비밀번호를 확인해주세요.';
+  }
+  if (isMfaRequired() && !process.env.ADMIN_TOTP_SECRET?.trim()) return '2단계 인증 설정이 완료되지 않아 로그인이 잠겼습니다.';
+  await clearFailures(ip);
+  await createSession(identity);
+  await audit({ action: 'admin_login', targetType: 'admin', targetId: identity.accountId, summary: '아이디와 비밀번호로 로그인했습니다.', detail: { provider: 'password', role: identity.role } });
+  redirect('/admin');
+}
+
+export async function addTeacherLogin(_previous: string | null, form: FormData): Promise<string | null> {
+  const owner = await requireAdmin(['owner']);
+  const adminId = String(form.get('adminId') ?? '').trim();
+  const displayLabel = String(form.get('displayLabel') ?? '').trim();
+  const password = String(form.get('password') ?? '');
+  const role = String(form.get('role') ?? 'admin');
+  if (!/^[a-zA-Z0-9._-]{4,40}$/.test(adminId)) return '아이디는 영문, 숫자, . _ - 조합 4~40자로 입력해주세요.';
+  if (displayLabel.length < 2 || displayLabel.length > 60) return '선생님 이름을 2~60자로 입력해주세요.';
+  if (password.length < 12 || password.length > 1024) return '비밀번호는 12자 이상 입력해주세요.';
+  if (role !== 'admin' && role !== 'viewer') return '권한을 선택해주세요.';
+  try {
+    const identity = await createPasswordAdminAccount({ adminId, displayLabel, password, role, createdBy: owner.accountId });
+    await audit({ action: 'admin_account_add', targetType: 'admin', targetId: identity.accountId, summary: `${displayLabel} 로그인 계정을 만들었습니다.`, detail: { role } });
+    revalidatePath('/admin/accounts');
+    return null;
+  } catch {
+    return '이미 사용 중인 아이디이거나 계정 생성에 실패했습니다.';
+  }
 }
 
 export async function logout() {
