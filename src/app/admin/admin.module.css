@@ -748,3 +748,20 @@
 .page .studentActions { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:14px; padding-top:11px; border-top:1px solid #f0e9ea; }
 .page .studentActions form { margin-left:auto; }
 @media (max-width:560px) { .page .respList { grid-template-columns:repeat(2,minmax(0,1fr)); } .page .resp { padding:13px; } }
+
+/* Teacher ID and password login */
+.loginPage { --navy:#211b20; --ink:#211b20; --sub:#71666a; --line:#e6d9db; --sky-dot:#c73e76; --sky-bg:#fbf1f4; background:#f8f3f0; }
+.loginBox { text-align:left; background:transparent; }
+.passwordLoginForm { display:grid; gap:9px; }
+.passwordLoginForm label { color:#51474b; font-size:12px; font-weight:700; }
+.passwordLoginForm input { width:100%; min-height:48px; box-sizing:border-box; border:1px solid #e1d5d8; border-radius:8px; padding:0 14px; background:#fffdfc; color:#211b20; font:inherit; font-size:14px; }
+.passwordLoginForm input:focus { outline:3px solid #f4d8e3; border-color:#b8316a; }
+.passwordLoginButton { margin-top:10px; min-height:50px; background:#211b20; border-radius:8px; }
+.passwordLoginButton:hover { background:#b8316a; }
+.teacherAccountForm { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:end; }
+.teacherAccountForm label { display:grid; gap:6px; color:#51474b; font-size:12px; font-weight:700; }
+.teacherAccountForm input,.teacherAccountForm select { min-width:0; min-height:42px; border:1px solid #e1d5d8; border-radius:8px; padding:0 11px; background:#fff; color:#211b20; font:inherit; }
+.accountList { display:grid; gap:8px; }
+.accountList article { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:12px; border:1px solid #eee5e6; border-radius:8px; }
+.accountList article small { margin-left:auto; color:#71666a; }
+@media (max-width:640px) { .teacherAccountForm { grid-template-columns:1fr; } .accountList article small { width:100%; margin-left:0; } }
