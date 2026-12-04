@@ -5,7 +5,7 @@ import { isGoogleAdminLoginEnabled } from '@/lib/admin-google-auth';
 import styles from '../admin.module.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '어드민 · TRY앵글', robots: { index: false, follow: false } };
+export const metadata = { title: '어드민 · JUAT', robots: { index: false, follow: false } };
 
 const GOOGLE_ERRORS: Record<string, string> = {
   config: 'Google 로그인 설정이 아직 완료되지 않았습니다.',
@@ -22,8 +22,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
   return (
     <main className={styles.loginPage}>
       <div className={styles.loginBox}>
-        <div className={styles.brand}>JAUT 매체연기</div>
+        <div className={styles.brand}>JUAT 매체연기</div>
         <h1 className={styles.loginTitle}>매체연기 어드민</h1>
+        <p className={styles.loginSubtitle}>선생님 계정 또는 관리자 계정으로 로그인해주세요.</p>
         {sp.google_error && <p className={styles.error}>{GOOGLE_ERRORS[sp.google_error] || GOOGLE_ERRORS.failed}</p>}
         <LoginForm googleEnabled={isGoogleAdminLoginEnabled()} />
       </div>
