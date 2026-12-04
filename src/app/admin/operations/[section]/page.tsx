@@ -19,13 +19,14 @@ const sections = {
 
 export default async function Page({ params, searchParams }: {
   params: Promise<{ section: string }>;
-  searchParams: Promise<{ month?: string }>;
+  searchParams: Promise<{ month?: string; q?: string; status?: string; plan?: string; teacher?: string }>;
 }) {
   const identity = await currentAdminIdentity();
   if (!identity) redirect('/admin/login');
   const { section } = await params;
   if (!(section === 'schedule' || section === 'receipts' || section === 'costs' || section === 'closing')) notFound();
-  const requested = (await searchParams).month;
+  const search = await searchParams;
+  const requested = search.month;
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
   const month = requested && /^20\d\d-(0[1-9]|1[0-2])$/.test(requested) ? requested : today.slice(0, 7);
   const start = month + '-01';
@@ -68,7 +69,7 @@ export default async function Page({ params, searchParams }: {
       <Link className={styles.btn} href={`/admin/operations/${section}?month=${nextMonth}`} aria-label="다음 달">›</Link>
       <form><label>조회 월 <input type="month" name="month" defaultValue={month}/></label> <button className={styles.btn}>조회</button></form>
     </div>
-    {(section === 'receipts' || section === 'closing') && <MonthlyManagement month={month} section={section} />}
+    {(section === 'receipts' || section === 'closing') && <MonthlyManagement month={month} section={section} query={search.q ?? ''} status={search.status ?? 'all'} plan={search.plan ?? 'all'} teacher={search.teacher ?? 'all'} />}
     {section === 'schedule' && <ScheduleBoard key={month} month={month} sessions={scheduleData?.data ?? []} students={studentsData?.data ?? []} closures={closuresData?.data ?? []} firstLessonDates={firstDates} /> }
     {section === 'closing' && <section className={styles.block}><h2 className={styles.blockTitle}>수업 배정 기준 월 매출</h2><p>총 {scheduled.length}타임 · 금액 설정 {priced.length}타임 · 확정 {Math.round(confirmedRevenue).toLocaleString('ko-KR')}원 · 예상 {Math.round(estimatedRevenue).toLocaleString('ko-KR')}원 · 합계 {Math.round(confirmedRevenue + estimatedRevenue).toLocaleString('ko-KR')}원</p><p>수업일이 지난 배정은 확정, 오늘과 이후 배정은 예상으로 계산합니다. 월 수강료를 주 1회 상품은 월 4타임, 주 2회 상품은 월 8타임으로 나눕니다.</p>{priced.length < scheduled.length && <p>수강료 정보가 없는 {scheduled.length - priced.length}타임은 계산에서 제외됩니다.</p>}<table className={styles.table}><thead><tr><th>수업일</th><th>학생</th><th>구분</th><th>타임당 매출</th></tr></thead><tbody>{effectiveRows.map(row => <tr key={row.id}><td>{row.lesson_date}</td><td>{row.student?.name ?? '학생'}</td><td>{row.lesson_date < today ? '확정' : '예상'}</td><td>{row.amount !== null && row.count ? Math.round(row.amount / row.count).toLocaleString('ko-KR') + '원' + (row.estimatedFromCurrent ? ' (현재 수강료 기준)' : '') : '금액 미설정'}</td></tr>)}</tbody></table></section>}
     {section === 'costs' && <CostLedger month={month} expenses={expensesData?.data ?? []} marketing={spend?.data ?? []} revenue={confirmedRevenue+estimatedRevenue} />}

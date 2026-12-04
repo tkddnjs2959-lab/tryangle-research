@@ -767,3 +767,15 @@
 @media (max-width:640px) { .teacherAccountForm { grid-template-columns:1fr; } .accountList article small { width:100%; margin-left:0; } }
 .loginBox .googleBtn { color:#fff; background:#211b20; border-color:#211b20; }
 .loginBox .googleBtn:hover { color:#fff; background:#b8316a; border-color:#b8316a; }
+
+.receiptFilters { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; margin:16px 0; padding:14px; border:1px solid #e8dddf; border-radius:12px; background:#fff; }
+.receiptFilters label { display:grid; gap:5px; min-width:140px; color:#70646b; font-size:12px; font-weight:700; }
+.receiptFilters input,.receiptFilters select { min-height:38px; border:1px solid #e8dddf; border-radius:8px; padding:7px 10px; background:#fff; color:#211b20; font:inherit; }
+.receiptFilters span { margin-left:auto; padding:9px 0; color:#70646b; font-size:12px; font-weight:700; }
+.receiptTableWrap { overflow-x:auto; }
+.receiptTableWrap table { min-width:900px; }
+.receiptMeta { display:block; margin-top:4px; color:#70646b; font-size:11px; }
+.receiptDateForm { display:flex; align-items:center; gap:5px; min-width:190px; }
+.receiptDateForm input { min-width:130px; }
+.receiptDateForm button { white-space:nowrap; }
+@media (max-width:700px) { .receiptFilters { align-items:stretch; } .receiptFilters label { flex:1 1 42%; min-width:0; } .receiptFilters span { margin-left:0; } }

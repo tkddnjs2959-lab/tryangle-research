@@ -7,7 +7,7 @@ type Student = { id:string; name:string; lesson_plan:string|null; homeroom_teach
 type Registration = { student_id:string; service_month:string; paid_date:string|null; lesson_plan:string|null; teacher:string|null; tuition:number|null };
 type Session = { student_id:string; lesson_date:string; teacher_name:string; tuition_amount:number|null; tuition_session_count:number|null };
 
-export default async function MonthlyManagement({month, section}: {month:string; section:'receipts'|'closing'}) {
+export default async function MonthlyManagement({month, section, query='', status='all', plan='all', teacher='all'}: {month:string; section:'receipts'|'closing'; query?:string; status?:string; plan?:string; teacher?:string}) {
   const year=Number(month.slice(0,4));
   const end = new Date(Date.UTC(year+1,0,1)).toISOString().slice(0,10);
   const from = new Date(Date.UTC(year-1,11,1)).toISOString().slice(0,10);
@@ -24,7 +24,35 @@ export default async function MonthlyManagement({month, section}: {month:string;
   const registration = (id:string, m:string) => registrations.find(r => r.student_id === id && r.service_month.slice(0,7) === m);
   const activeIds = new Set(monthSessions.map(s => s.student_id));
   const monthRegs = registrations.filter(r => r.service_month.startsWith(month));
-  const rows = students.filter(s => activeIds.has(s.id) || monthRegs.some(r => r.student_id === s.id)).map(s => ({ student:s, reg:registration(s.id,month), count:monthSessions.filter(x => x.student_id === s.id).length })).sort((a,b) => Number(Boolean(a.reg?.paid_date))-Number(Boolean(b.reg?.paid_date)) || b.count-a.count || a.student.name.localeCompare(b.student.name,'ko'));
+  const rows = students.filter(s => activeIds.has(s.id) || monthRegs.some(r => r.student_id === s.id)).map(student => {
+    const reg=registration(student.id,month);
+    const count=monthSessions.filter(x => x.student_id === student.id).length;
+    const tuition=reg?.tuition ?? student.monthly_tuition;
+    const rowTeacher=reg?.teacher ?? student.homeroom_teacher ?? '미배정';
+    const rowPlan=reg?.lesson_plan ?? student.lesson_plan ?? '';
+    const rowStatus=tuition == null ? 'unset' : reg?.paid_date ? 'paid' : 'unpaid';
+    return {student,reg,count,tuition,rowTeacher,rowPlan,rowStatus};
+  });
+  const validStatuses=['all','unpaid','paid','unset','no-session'];
+  const selectedStatus=validStatuses.includes(status) ? status : 'all';
+  const selectedPlan=plan==='all'||Object.hasOwn(plans,plan) ? plan : 'all';
+  const safeQuery=query.trim().slice(0,100).toLocaleLowerCase('ko-KR');
+  const teacherOptions=[...new Set(rows.map(row=>row.rowTeacher))].sort((a,b)=>a.localeCompare(b,'ko'));
+  const filteredRows=rows.filter(row=>
+    (!safeQuery||row.student.name.toLocaleLowerCase('ko-KR').includes(safeQuery)) &&
+    (selectedStatus==='all'||(selectedStatus==='no-session'?row.count===0:row.rowStatus===selectedStatus)) &&
+    (selectedPlan==='all'||row.rowPlan===selectedPlan) &&
+    (teacher==='all'||row.rowTeacher===teacher)
+  ).sort((a,b)=>{
+    const rank=(value:string)=>value==='unpaid'?0:value==='unset'?1:2;
+    const due=(row:typeof rows[number])=>row.rowStatus==='unpaid'?row.tuition??0:0;
+    return rank(a.rowStatus)-rank(b.rowStatus)||due(b)-due(a)||a.student.name.localeCompare(b.student.name,'ko');
+  });
+  const billing=rows.reduce((sum,row)=>sum+(row.tuition??0),0);
+  const received=rows.reduce((sum,row)=>sum+(row.reg?.paid_date?row.tuition??0:0),0);
+  const outstanding=rows.reduce((sum,row)=>sum+(row.rowStatus==='unpaid'?row.tuition??0:0),0);
+  const unpaidCount=rows.filter(row=>row.rowStatus==='unpaid').length;
+  const unsetCount=rows.filter(row=>row.rowStatus==='unset').length;
   const last = new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-2,1)).toISOString().slice(0,7);
   const previous = new Set(sessions.filter(s => s.lesson_date.startsWith(last)).map(s => s.student_id));
   const retained = [...previous].filter(id => Boolean(registration(id,month)?.paid_date)).length;
@@ -44,6 +72,34 @@ export default async function MonthlyManagement({month, section}: {month:string;
   const selected = totals[months.indexOf(month)] ?? { confirmed: 0, estimated: 0 };
   const teacherRevenue = ['이주아 T','김유리 T'].map(teacher => ({teacher, total:monthSessions.filter(row => row.teacher_name===teacher).reduce((sum,row) => { const student=students.find(x=>x.id===row.student_id); const amount=row.tuition_amount??student?.monthly_tuition; const count=row.tuition_session_count??(student?.lesson_plan==='pair_twice'?8:student?.lesson_plan?4:null); return sum+(amount!=null&&count?Number(amount)/count:0); },0)}));
   const max = Math.max(...totals.map(total => total.confirmed + total.estimated),1);
-  if (section === 'receipts') return <section className={styles.block}><h2>월 수납 관리</h2><p>수업이 배정된 미납 학생부터 표시합니다. 날짜를 입력하면 납부 완료로 기록합니다.</p><div style={{overflowX:'auto'}}><table className={styles.table}><thead><tr><th>학생</th><th>수강 구분</th><th>담임</th><th>월 수강료</th><th>배정</th><th>납부일</th><th>상태</th></tr></thead><tbody>{rows.map(({student:s,reg,count}) => <tr key={s.id}><td>{s.name}</td><td>{plans[reg?.lesson_plan ?? s.lesson_plan ?? ''] ?? '미설정'}</td><td>{reg?.teacher ?? s.homeroom_teacher ?? '미배정'}</td><td>{(reg?.tuition ?? s.monthly_tuition)?.toLocaleString('ko-KR') ?? '미설정'}</td><td>{count}타임</td><td><form action={recordTuition}><input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={month}/><input type="date" name="paidDate" defaultValue={reg?.paid_date ?? ''}/><button type="submit">저장</button></form></td><td>{reg?.paid_date ? (registration(s.id,last)?.paid_date ? '재등록' : registrations.some(r => r.student_id===s.id && r.paid_date && r.service_month < month+'-01') ? '복귀' : '신규') : '미납'}</td></tr>)}</tbody></table></div>{rows.length===0 && <p>이 달의 수업 배정이나 수납 기록이 없습니다.</p>}</section>;
+  
+  if (section === 'receipts') return <section className={styles.block}>
+    <h2 className={styles.blockTitle}>월 수납 관리</h2>
+    <p className={styles.blockHint}>미납이 큰 학생부터 표시합니다. 납부일을 저장하면 해당 월 전액 수납으로 기록됩니다.</p>
+    <div className={styles.metrics}>
+      <div>청구 합계<strong>{billing.toLocaleString('ko-KR')}원</strong></div>
+      <div>입금 합계<strong>{received.toLocaleString('ko-KR')}원</strong></div>
+      <div>미수 합계 · 미납 {unpaidCount}명<strong className={styles.danger}>{outstanding.toLocaleString('ko-KR')}원</strong></div>
+      <div>청구액 미설정<strong>{unsetCount}명</strong></div>
+    </div>
+    <form className={styles.receiptFilters} method="get" action="/admin/operations/receipts">
+      <input type="hidden" name="month" value={month}/>
+      <label>학생 검색<input type="search" name="q" maxLength={100} placeholder="학생 이름" defaultValue={query}/></label>
+      <label>상태<select name="status" defaultValue={selectedStatus}><option value="all">전체</option><option value="unpaid">미납</option><option value="paid">납부 완료</option><option value="unset">청구액 미설정</option><option value="no-session">수업 배정 없음</option></select></label>
+      <label>수강 구분<select name="plan" defaultValue={selectedPlan}><option value="all">전체</option>{Object.entries(plans).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+      <label>담임<select name="teacher" defaultValue={teacher}><option value="all">전체</option>{teacherOptions.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
+      <button className={styles.btn} type="submit">적용</button><span>{filteredRows.length}명 / 전체 {rows.length}명</span>
+    </form>
+    <div className={styles.receiptTableWrap}><table className={styles.table}><thead><tr><th>학생</th><th>수강 구분</th><th>담임</th><th>청구액</th><th>배정</th><th>미수</th><th>납부일</th><th>상태</th></tr></thead><tbody>
+      {filteredRows.map(({student:s,reg,count,tuition,rowTeacher,rowPlan,rowStatus})=>{const due=rowStatus==='unpaid'?tuition??0:0; const label=rowStatus==='paid'?'납부 완료':rowStatus==='unset'?'청구액 미설정':'미납'; return <tr key={s.id}>
+        <td><strong>{s.name}</strong><small className={styles.receiptMeta}>{registration(s.id,last)?.paid_date?'재등록':registrations.some(r=>r.student_id===s.id&&r.paid_date&&r.service_month<month+'-01')?'복귀':'신규'}</small></td>
+        <td>{plans[rowPlan]??'미설정'}</td><td>{rowTeacher}</td><td>{tuition?.toLocaleString('ko-KR')??'미설정'}</td><td>{count}타임</td>
+        <td className={due?styles.danger:undefined}>{due?due.toLocaleString('ko-KR')+'원':'—'}</td>
+        <td><form action={recordTuition} className={styles.receiptDateForm}><input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={month}/><input aria-label={s.name+' 납부일'} type="date" name="paidDate" defaultValue={reg?.paid_date??''}/><button type="submit">저장</button></form></td>
+        <td><span className={rowStatus==='unpaid'?styles.danger:undefined}>{label}</span>{count===0&&<small className={styles.receiptMeta}>배정 없음</small>}</td>
+      </tr>;})}
+    </tbody></table></div>
+    {!filteredRows.length&&<p>조건에 맞는 학생이 없습니다.</p>}
+  </section>;
   return <section className={styles.block}><h2>월별 수업 매출</h2><p>선택한 월 확정 {Math.round(selected.confirmed).toLocaleString('ko-KR')}원 · 예상 {Math.round(selected.estimated).toLocaleString('ko-KR')}원 · 합계 {Math.round(selected.confirmed + selected.estimated).toLocaleString('ko-KR')}원</p><p>배정된 수업일이 지나면 확정, 오늘과 이후는 예상으로 표시합니다. 회당 금액은 월 수강료를 4타임 또는 8타임으로 나눕니다.</p><div style={{display:'flex',alignItems:'end',gap:8,height:180,overflowX:'auto'}}>{months.map((m,i)=><div key={m} style={{minWidth:55,textAlign:'center',fontSize:12}}><div>{Math.round(totals[i].confirmed + totals[i].estimated).toLocaleString()}원</div><div title={'예상 ' + Math.round(totals[i].estimated).toLocaleString() + '원'} style={{height:totals[i].estimated/max*125,background:'#93c5fd',borderRadius:'4px 4px 0 0'}}/><div title={'확정 ' + Math.round(totals[i].confirmed).toLocaleString() + '원'} style={{height:totals[i].confirmed/max*125,background:'#d83d8b'}}/><div>{m.slice(2)}</div></div>)}</div><h2>선생님별 배정 매출</h2><p>{teacherRevenue.map(x => x.teacher+' '+Math.round(x.total).toLocaleString('ko-KR')+'원').join(' · ')}</p><p>각 회차의 담당 선생님에게 해당 학생의 타임당 매출을 귀속합니다. 2:1 수업은 학생별 금액을 합산합니다.</p><h2>학생 현황</h2><p>수업 배정 학생 {activeIds.size}명 · 재등록 {retained}/{previous.size}명 ({previous.size ? Math.round(retained/previous.size*100) : 0}%) · 평균 등록 {average([...activeIds])}개월</p><p>등록 기간은 기록된 납부 완료 월 수를 기준으로 합니다.</p><h3>수강 구분별</h3>{Object.entries(plans).map(([key,label]) => <span key={key} style={{marginRight:16}}>{label} {rows.filter(r => r.count && (r.reg?.lesson_plan ?? r.student.lesson_plan) === key).length}명</span>)}<h3>담임별</h3>{['이주아 T','김유리 T','미배정'].map(teacher => { const ids=rows.filter(r=>r.count && (r.reg?.teacher ?? r.student.homeroom_teacher ?? '미배정')===teacher).map(r=>r.student.id); return <p key={teacher}>{teacher} {ids.length}명 · 학생 평균 등록 {average(ids)}개월 · 해당 담임 등록 {average(ids,teacher)}개월</p>; })}</section>;
 }
