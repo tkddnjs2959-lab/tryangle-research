@@ -765,3 +765,8 @@
 .accountList article { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:12px; border:1px solid #eee5e6; border-radius:8px; }
 .accountList article small { margin-left:auto; color:#71666a; }
 @media (max-width:640px) { .teacherAccountForm { grid-template-columns:1fr; } .accountList article small { width:100%; margin-left:0; } }
+.adminTotpDetails { display:grid; gap:8px; margin:4px 0 8px; padding:11px 12px; border:1px solid #e6d9db; border-radius:8px; background:#fffaf8; }
+.adminTotpDetails summary { cursor:pointer; color:#71666a; font-size:12px; font-weight:700; }
+.adminTotpDetails summary span { font-weight:400; }
+.adminTotpDetails label { color:#51474b; font-size:12px; font-weight:700; }
+.adminTotpDetails input { width:100%; min-height:42px; box-sizing:border-box; border:1px solid #e1d5d8; border-radius:8px; padding:0 12px; background:#fff; color:#211b20; font:inherit; }
