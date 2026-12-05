@@ -4,13 +4,18 @@ import { useActionState, useRef } from 'react';
 import { addCoachingStudent } from '../actions';
 import styles from '../admin.module.css';
 import TuitionInput from './TuitionInput';
+import OptimizedStudentPhotoField from './OptimizedStudentPhotoField';
 
 export default function AddCoachingStudentForm() {
   const ref = useRef<HTMLFormElement>(null);
+  const [photoFieldKey, setPhotoFieldKey] = useState(0);
   const [error, action, pending] = useActionState(
     async (prev: string | null, form: FormData) => {
       const res = await addCoachingStudent(prev, form);
-      if (!res) ref.current?.reset();
+      if (!res) {
+        ref.current?.reset();
+        setPhotoFieldKey(key => key + 1);
+      }
       return res;
     },
     null
@@ -31,6 +36,7 @@ export default function AddCoachingStudentForm() {
         </select>
         <select className={styles.input} name="lessonPlan" defaultValue=""><option value="">수강 상품 선택</option><option value="one_lead">1:1 대표</option><option value="one_team">1:1 소속</option><option value="pair_once">2:1 주 1회</option><option value="pair_twice">2:1 주 2회</option></select>
         <TuitionInput />
+        <OptimizedStudentPhotoField key={photoFieldKey} />
         <label>첫 시작일 (선택)<input className={styles.input} type="date" name="firstStartDate" /></label>
         <select className={styles.input} name="status" defaultValue="active"><option value="active">수강생</option><option value="waitlist">대기생</option><option value="unregistered">미등록</option><option value="leave">휴학생</option><option value="withdrawn">퇴원생</option></select>
         <select className={styles.input} name="homeroomTeacher" defaultValue=""><option value="">담임 미배정</option><option>이주아 T</option><option>김유리 T</option></select>
