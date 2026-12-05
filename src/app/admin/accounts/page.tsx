@@ -14,7 +14,7 @@ export default async function AccountsPage() {
   if (result.error) throw new Error('계정을 조회하지 못했습니다.');
   const teachers=['이주아 T','김유리 T'];
   return <main className={styles.page}><header className={styles.topbar}><h1 className={styles.h1}>계정 관리</h1></header><AdminTabs active="accounts"/>
-    <section className={styles.block}><h2>트레이너 계정 생성</h2><p>아이디는 영문 소문자·숫자·마침표·밑줄·하이픈 4~40자, 비밀번호는 12자 이상입니다. 비밀번호는 다시 표시되지 않습니다.</p>
+    <section className={styles.block}><h2>트레이너 계정 생성</h2><p>아이디는 영문 소문자·숫자·마침표·밑줄·하이픈 4~40자, 비밀번호는 12자 이상입니다. 기존 비밀번호는 확인할 수 없습니다. 관리자는 아래에서 새 비밀번호를 설정할 수 있습니다.</p>
       <form action={saveTrainerAccount} style={{display:'flex',gap:8,flexWrap:'wrap'}}>
         <input className={styles.input} name="loginId" placeholder="로그인 아이디" required minLength={4} maxLength={40}/>
         <input className={styles.input} name="displayName" placeholder="표시 이름" required/>
