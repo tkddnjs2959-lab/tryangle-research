@@ -779,3 +779,17 @@
 .receiptDateForm input { min-width:130px; }
 .receiptDateForm button { white-space:nowrap; }
 @media (max-width:700px) { .receiptFilters { align-items:stretch; } .receiptFilters label { flex:1 1 42%; min-width:0; } .receiptFilters span { margin-left:0; } }
+
+.studentPhotoField { display:grid; gap:7px; margin:8px 0 12px; color:#70646b; font-size:12px; }
+.studentPhotoLabel { color:#51474b; font-weight:700; }
+.studentPhotoPreview { display:flex; align-items:center; gap:12px; min-height:72px; }
+.studentPhotoPreview img { width:76px; height:76px; object-fit:cover; border:1px solid #e8dddf; border-radius:12px; background:#f8f5f4; }
+.studentPhotoPreview > span { display:grid; place-items:center; width:76px; height:76px; border:1px dashed #d5c6cb; border-radius:12px; background:#faf7f6; color:#8a7b80; font-size:11px; }
+.studentPhotoChoose { display:grid; gap:6px; color:#8d2752; font-weight:700; cursor:pointer; }
+.studentPhotoChoose input { max-width:100%; color:#70646b; font:inherit; font-size:12px; }
+.studentPhotoThumb,.studentPhotoInitial { display:grid; place-items:center; flex:none; width:38px; height:38px; border-radius:50%; object-fit:cover; background:#f9eef2; color:#8d2752; font-size:15px; font-weight:800; }
+.studentPhotoManager { display:grid; gap:10px; margin:4px 0 18px; padding:14px; border:1px solid #e8dddf; border-radius:12px; background:#fbf8f7; }
+.studentPhotoManager h3 { margin:0; font-size:14px; }
+.studentPhotoManager form { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; }
+.studentPhotoManager .studentPhotoField { min-width:min(100%,300px); margin:0 auto 0 0; }
+.photoStatus { margin:0; color:#8a2752; font-size:12px; }
