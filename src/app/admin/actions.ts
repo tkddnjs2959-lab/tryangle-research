@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { checkAdminId, checkPassword, createSession, currentAdminIdentity, destroySession, ensureLegacyAdminAccount, findActiveAdminAccountById, revokeOtherAdminSessions, type AdminRole } from '@/lib/admin-auth';
 import { isMfaRequired, verifyAdminTotp } from '@/lib/admin-mfa';
 import { getActorAccountById, getActorKakaoRefreshToken, getActorNotificationToken, unlinkActorFromKakao } from '@/lib/actor-account';
@@ -362,7 +362,38 @@ export async function addCoachingStudent(_prev: string | null, form: FormData): 
   if (!['active','waitlist','unregistered','leave','withdrawn'].includes(status)) return '학생 상태를 확인해 주세요.';
   const firstStartDate = String(form.get('firstStartDate') ?? '').trim();
   if (firstStartDate && !/^\d{4}-\d{2}-\d{2}$/.test(firstStartDate)) return '첫 시작일을 확인해 주세요.';
-  await createCoachingStudent({ name, birthYear, gender, contact, residence: residence || null, lessonPlan, homeroomTeacher, assistantTeacher, monthlyTuition, status, firstStartDate: firstStartDate || null });
+  const photoEntry = form.get('photo');
+  let photo: File | null = null;
+  if (photoEntry instanceof File && photoEntry.size > 0) {
+    if (photoEntry.size > 300_000 || photoEntry.type !== 'image/webp') return '학생 사진은 WebP 형식, 300KB 이하로 등록해주세요.';
+    const photoBytes = new Uint8Array(await photoEntry.arrayBuffer());
+    const signature = String.fromCharCode(...photoBytes.slice(0, 4)) + String.fromCharCode(...photoBytes.slice(8, 12));
+    if (signature !== 'RIFFWEBP') return '유효한 WebP 사진 파일을 선택해주세요.';
+    photo = photoEntry;
+  }
+
+  const studentId = randomUUID();
+  const photoPath = photo ? `${studentId}/${randomUUID()}.webp` : null;
+  if (photo && photoPath) {
+    const { error } = await db().storage.from('student-photos').upload(photoPath, photo, {
+      contentType: 'image/webp',
+      cacheControl: '3600',
+      upsert: false,
+    });
+    if (error) return '학생 사진을 저장하지 못했습니다. 다시 시도해주세요.';
+  }
+
+  try {
+    await createCoachingStudent({
+      id: studentId, photoPath, name, birthYear, gender, contact, residence: residence || null,
+      lessonPlan, homeroomTeacher, assistantTeacher, monthlyTuition, status, firstStartDate: firstStartDate || null,
+    });
+  } catch {
+    if (photoPath) {
+      try { await db().storage.from('student-photos').remove([photoPath]); } catch { /* orphan cleanup is best effort */ }
+    }
+    return '학생 정보를 저장하지 못했습니다. 다시 시도해주세요.';
+  }
   revalidatePath('/admin/coaching');
   revalidatePath('/admin/calendar');
   return null;
