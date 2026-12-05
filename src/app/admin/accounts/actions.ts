@@ -18,7 +18,6 @@ export async function saveTrainerAccount(form: FormData) {
   const id = String(form.get('id') ?? '');
   const loginId = String(form.get('loginId') ?? '').trim().toLowerCase();
   const displayName = String(form.get('displayName') ?? '').trim();
-  const teacherName = String(form.get('teacherName') ?? '');
   const password = String(form.get('password') ?? '');
   const ageText = String(form.get('age') ?? '').trim();
   const age = ageText ? Number(ageText) : null;
@@ -29,12 +28,16 @@ export async function saveTrainerAccount(form: FormData) {
   const registeredOn = String(form.get('registeredOn') ?? '');
   const active = form.get('active') === 'on';
   if (id && !/^[0-9a-f-]{36}$/i.test(id)) throw new Error('선생님 계정을 확인해 주세요.');
-  if (!/^[a-z0-9._-]{4,40}$/.test(loginId) || !displayName || displayName.length > 80 || !['이주아 T', '김유리 T'].includes(teacherName)) throw new Error('이름, 담당 선생님, 로그인 아이디를 확인해 주세요.');
+  if (!/^[a-z0-9._-]{4,40}$/.test(loginId) || !displayName || displayName.length > 80) throw new Error('이름과 로그인 아이디를 확인해 주세요.');
   if (age !== null && (!Number.isInteger(age) || age < 1 || age > 120)) throw new Error('나이는 1~120세로 입력해 주세요.');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('이메일 주소를 확인해 주세요.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(registeredOn) || Number.isNaN(Date.parse(registeredOn)) || new Date(registeredOn).toISOString().slice(0, 10) !== registeredOn) throw new Error('등록일을 확인해 주세요.');
   if ((!id || password) && (password.length < 12 || password.length > 128)) throw new Error('비밀번호는 12~128자로 입력해 주세요.');
   const client = db();
+  const teacherName = id
+    ? (await client.from('trainer_accounts').select('teacher_name').eq('id', id).single()).data?.teacher_name
+    : `${displayName.replace(/\\s*T$/, '')} T`;
+  if (!teacherName) throw new Error('선생님 정보를 확인해 주세요.');
   const payload = {
     login_id: loginId, display_name: displayName, teacher_name: teacherName,
     age, phone, email, address, memo, registered_on: registeredOn, active,
