@@ -26,6 +26,12 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
   const result = await listCoachingStudents({ gender, age, page, query });
   const active = result.students;
   const ids = active.map(student => student.id);
+  const photoPaths = active.map(student => student.photoPath).filter((path): path is string => Boolean(path));
+  const photoLinks = photoPaths.length
+    ? await db().storage.from('student-photos').createSignedUrls(photoPaths, 1800)
+    : { data: [], error: null };
+  if (photoLinks.error) throw new Error('학생 사진을 불러오지 못했습니다.');
+  const photoUrls = new Map((photoLinks.data ?? []).map(item => [item.path, item.signedUrl]));
   const starts = ids.length ? await db().from('lesson_sessions').select('student_id, lesson_date').in('student_id', ids).order('lesson_date', { ascending: true }).limit(10000) : { data: [], error: null };
   if (starts.error) throw new Error('수강 시작일을 조회하지 못했습니다.');
   const startDates = new Map<string, string>();
@@ -70,7 +76,7 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
           {active.map((s) => (
             <li key={s.id} className={styles.resp}>
               <div className={styles.respHead}>
-                <StudentDetails student={s} consultations={consultationsByStudent.get(s.id) ?? []} />
+                <StudentDetails student={s} consultations={consultationsByStudent.get(s.id) ?? []} photoUrl={s.photoPath ? photoUrls.get(s.photoPath) ?? null : null} />
                 
                 <span className={styles.meta}>
                   {[s.birthYear && `${s.birthYear}년생`, s.gender === 'female' ? '여' : '남', s.contact]
