@@ -7,7 +7,6 @@ import styles from '../admin.module.css';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: '선생님 관리 · 어드민', robots: { index: false, follow: false } };
-const teachers = ['이주아 T', '김유리 T'];
 const field = { display: 'grid', gap: 5, minWidth: 180, flex: '1 1 180px' } as const;
 const row = { display: 'flex', gap: 10, flexWrap: 'wrap' } as const;
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
@@ -30,7 +29,6 @@ export default async function AccountsPage() {
       <form action={saveTrainerAccount} style={{ display: 'grid', gap: 14 }}>
         <div style={row}>
           <label style={field}>선생님 이름<input className={styles.input} name="displayName" required maxLength={80} /></label>
-          <label style={field}>담당 선생님<select className={styles.input} name="teacherName" required defaultValue=""><option value="">선택</option>{teachers.map(t => <option key={t} value={t}>{t}</option>)}</select></label>
           <label style={field}>나이<input className={styles.input} name="age" type="number" min={1} max={120} /></label>
           <label style={field}>등록일<input className={styles.input} name="registeredOn" type="date" defaultValue={today()} required /></label>
         </div>
@@ -53,12 +51,11 @@ export default async function AccountsPage() {
       <p>관리자는 모든 선생님의 정보를 수정하고 비밀번호를 재설정할 수 있습니다. 비활성화하거나 비밀번호를 변경하면 기존 로그인이 종료됩니다.</p>
       {accounts.length === 0 && <p>등록된 선생님이 없습니다.</p>}
       {accounts.map(a => <details key={a.id} style={{ border: '1px solid #eadde5', borderRadius: 10, padding: 14, marginTop: 10 }}>
-        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>{a.display_name} · {a.teacher_name} · {a.active ? '로그인 활성' : '로그인 비활성'} <small style={{ marginLeft: 8, fontWeight: 400 }}>{a.phone || a.email || ''}</small></summary>
+        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>{a.display_name} · {a.active ? '로그인 활성' : '로그인 비활성'} <small style={{ marginLeft: 8, fontWeight: 400 }}>{a.phone || a.email || ''}</small></summary>
         <form action={saveTrainerAccount} style={{ display: 'grid', gap: 14, paddingTop: 16 }}>
           <input type="hidden" name="id" value={a.id} />
           <div style={row}>
             <label style={field}>선생님 이름<input className={styles.input} name="displayName" defaultValue={a.display_name} required maxLength={80} /></label>
-            <label style={field}>담당 선생님<select className={styles.input} name="teacherName" defaultValue={a.teacher_name} required>{teachers.map(t => <option key={t} value={t}>{t}</option>)}</select></label>
             <label style={field}>나이<input className={styles.input} name="age" type="number" min={1} max={120} defaultValue={a.age ?? ''} /></label>
             <label style={field}>등록일<input className={styles.input} name="registeredOn" type="date" defaultValue={a.registered_on ?? ''} required /></label>
           </div>
