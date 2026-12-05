@@ -1,7 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { signInTrainer, signOutTrainer, trainerIdentity } from '@/lib/trainer-auth';
+import { signInTrainer, signOutTrainer, trainerIdentity, passwordHash, verifyTrainerPassword } from '@/lib/trainer-auth';
 import { db } from '@/lib/supabase';
 
 export async function trainerLogin(form: FormData) {
@@ -34,4 +34,21 @@ export async function trainerRecordTuition(form: FormData) {
   if (audit.error) throw new Error('수납 변경 이력을 기록하지 못했습니다. 관리자에게 문의해 주세요.');
   revalidatePath('/trainer');
   revalidatePath('/admin/operations/receipts');
+}
+
+export async function trainerChangePassword(form: FormData) {
+  const identity = await trainerIdentity();
+  if (!identity) redirect('/trainer/login');
+  const current = String(form.get('currentPassword') ?? '');
+  const next = String(form.get('newPassword') ?? '');
+  const confirm = String(form.get('confirmPassword') ?? '');
+  if (next.length < 12 || next.length > 128 || next !== confirm) throw new Error('새 비밀번호를 12~128자로 확인해 주세요.');
+  const client = db();
+  const account = await client.from('trainer_accounts').select('password_hash').eq('id', identity.id).single();
+  if (account.error || !account.data || !verifyTrainerPassword(current, account.data.password_hash)) throw new Error('현재 비밀번호가 올바르지 않습니다.');
+  const saved = await client.from('trainer_accounts').update({ password_hash: passwordHash(next), updated_at: new Date().toISOString() }).eq('id', identity.id);
+  if (saved.error) throw new Error('비밀번호를 변경하지 못했습니다.');
+  await client.from('trainer_sessions').update({ revoked_at: new Date().toISOString() }).eq('account_id', identity.id).is('revoked_at', null);
+  await signOutTrainer();
+  redirect('/trainer/login');
 }
