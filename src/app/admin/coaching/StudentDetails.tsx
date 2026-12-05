@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { saveStudentPreferences } from './preferences-actions';
 import { saveConsultation } from '../calendar/actions';
 import TuitionInput from './TuitionInput';
+import StudentPhotoManager from './StudentPhotoManager';
 import type { CoachingStudentRow } from '@/lib/admin-data';
 import styles from '../admin.module.css';
 
@@ -11,12 +12,13 @@ const consultationStatus: Record<string,string> = { planned:'예정', done:'완�
 const fieldStyle = { display:'grid', gap:5, fontSize:12, fontWeight:700, color:'#5b3b4d' } as const;
 
 type Consultation = { id: string; consultation_date: string; consultation_time: string | null; status: string; teacher: string | null; note: string | null; follow_up_date: string | null; next_action: string | null };
-export default function StudentDetails({ student, consultations = [] }: { student: CoachingStudentRow; consultations?: Consultation[] }) {
+export default function StudentDetails({ student, consultations = [], photoUrl = null }: { student: CoachingStudentRow; consultations?: Consultation[]; photoUrl?: string | null }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const status = ({ active: { label: '수강생', color: '#197047', background: '#e6f7ed' }, waitlist: { label: '대기생', color: '#9a3a76', background: '#fdeaf4' }, unregistered: { label: '미등록', color: '#815b15', background: '#fff4d8' }, prospective: { label: '미등록', color: '#815b15', background: '#fff4d8' }, leave: { label: '휴학생', color: '#315eaa', background: '#eaf2ff' }, withdrawn: { label: '퇴원생', color: '#66616b', background: '#f0eef2' }, done: { label: '퇴원생', color: '#66616b', background: '#f0eef2' }, archived: { label: '퇴원생', color: '#66616b', background: '#f0eef2' } } as Record<string, { label: string; color: string; background: string }>)[student.status] ?? { label: '미등록', color: '#815b15', background: '#fff4d8' };
   return <>
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap' }}>
+      {photoUrl ? <img className={styles.studentPhotoThumb} src={photoUrl} alt="" /> : <span className={styles.studentPhotoInitial} aria-hidden="true">{student.name.slice(0, 1)}</span>}
       <button type="button" className={styles.btn} onClick={() => setOpen(true)}>{student.name}</button>
       <span aria-label={`학생 상태: ${status.label}`} style={{ display: 'inline-block', padding: '3px 8px', borderRadius: 999, fontSize: 12, fontWeight: 700, lineHeight: 1.4, color: status.color, background: status.background }}>{status.label}</span>
     </span>
@@ -26,6 +28,7 @@ export default function StudentDetails({ student, consultations = [] }: { studen
           <div><h2 style={{ margin:0, fontSize:22 }}>{student.name} 학생 정보</h2><small style={{ color:'#765d6c' }}>기본 정보, 수강 조건, 상담 기록을 한곳에서 확인합니다.</small></div>
           <button type="button" className={styles.btn} onClick={() => setOpen(false)}>닫기</button>
         </div>
+        <StudentPhotoManager studentId={student.id} photoUrl={photoUrl} hasPhoto={Boolean(student.photoPath)} />
         <form action={async form => { try { await saveStudentPreferences(form); setError(''); setOpen(false); } catch (err) { setError(err instanceof Error ? err.message : '저장하지 못했습니다.'); } }} style={{ display:'grid', gap:14 }}>
           <input type="hidden" name="id" value={student.id}/>
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(175px,1fr))', gap:10 }}>
