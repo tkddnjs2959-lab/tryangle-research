@@ -32,7 +32,7 @@ export async function saveTrainerAccount(form: FormData) {
   if (!/^[a-z0-9._-]{4,40}$/.test(loginId) || !displayName || displayName.length > 80 || !['이주아 T', '김유리 T'].includes(teacherName)) throw new Error('이름, 담당 선생님, 로그인 아이디를 확인해 주세요.');
   if (age !== null && (!Number.isInteger(age) || age < 1 || age > 120)) throw new Error('나이는 1~120세로 입력해 주세요.');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('이메일 주소를 확인해 주세요.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(registeredOn) || new Date(registeredOn).toISOString().slice(0, 10) !== registeredOn) throw new Error('등록일을 확인해 주세요.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(registeredOn) || Number.isNaN(Date.parse(registeredOn)) || new Date(registeredOn).toISOString().slice(0, 10) !== registeredOn) throw new Error('등록일을 확인해 주세요.');
   if ((!id || password) && (password.length < 12 || password.length > 128)) throw new Error('비밀번호는 12~128자로 입력해 주세요.');
   const client = db();
   const payload = {
