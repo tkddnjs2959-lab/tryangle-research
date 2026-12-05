@@ -18,7 +18,7 @@ export default function StudentDetails({ student, consultations = [], photoUrl =
   const status = ({ active: { label: '수강생', color: '#197047', background: '#e6f7ed' }, waitlist: { label: '대기생', color: '#9a3a76', background: '#fdeaf4' }, unregistered: { label: '미등록', color: '#815b15', background: '#fff4d8' }, prospective: { label: '미등록', color: '#815b15', background: '#fff4d8' }, leave: { label: '휴학생', color: '#315eaa', background: '#eaf2ff' }, withdrawn: { label: '퇴원생', color: '#66616b', background: '#f0eef2' }, done: { label: '퇴원생', color: '#66616b', background: '#f0eef2' }, archived: { label: '퇴원생', color: '#66616b', background: '#f0eef2' } } as Record<string, { label: string; color: string; background: string }>)[student.status] ?? { label: '미등록', color: '#815b15', background: '#fff4d8' };
   return <>
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap' }}>
-      {photoUrl ? <img className={styles.studentPhotoThumb} src={photoUrl} alt="" /> : <span className={styles.studentPhotoInitial} aria-hidden="true">{student.name.slice(0, 1)}</span>}
+      {photoUrl && <img className={styles.studentPhotoThumb} src={photoUrl} alt="" />}
       <button type="button" className={styles.btn} onClick={() => setOpen(true)}>{student.name}</button>
       <span aria-label={`학생 상태: ${status.label}`} style={{ display: 'inline-block', padding: '3px 8px', borderRadius: 999, fontSize: 12, fontWeight: 700, lineHeight: 1.4, color: status.color, background: status.background }}>{status.label}</span>
     </span>
