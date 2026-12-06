@@ -36,13 +36,13 @@ export async function saveTrainerAccount(form: FormData) {
   const client = db();
   const teacherName = id
     ? (await client.from('trainer_accounts').select('teacher_name').eq('id', id).single()).data?.teacher_name
-    : `${displayName.replace(/\\s*T$/, '')} T`;
+    : `${displayName.replace(/\s*T$/, '')} T`;
   if (!teacherName) throw new Error('선생님 정보를 확인해 주세요.');
   const payload = {
     login_id: loginId, display_name: displayName, teacher_name: teacherName,
     age, phone, email, address, memo, registered_on: registeredOn, active,
     updated_at: new Date().toISOString(),
-    ...(password ? { password_hash: passwordHash(password) } : {}),
+    ...(password ? { password_hash: passwordHash(password), failed_logins: 0, locked_at: null } : {}),
   };
   const result = id
     ? await client.from('trainer_accounts').update(payload).eq('id', id).select('id').single()

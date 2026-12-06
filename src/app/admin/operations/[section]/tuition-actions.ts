@@ -4,11 +4,14 @@ import { db } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
 
 export async function recordTuition(form: FormData) {
-  if (!(await currentAdminIdentity())) throw new Error('로그인이 필요합니다.');
+  const identity=await currentAdminIdentity();
+  if (!identity || !['owner','admin'].includes(identity.role)) throw new Error('관리자 권한이 필요합니다.');
   const id = String(form.get('studentId') ?? '');
   const month = String(form.get('month') ?? '');
   const paidDate = String(form.get('paidDate') ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(id) || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(month) || (paidDate && !/^20\d{2}-\d{2}-\d{2}$/.test(paidDate))) throw new Error('학생과 납부일을 확인해 주세요.');
+  const type=await db().from('coaching_students').select('lesson_plan').eq('id',id).single();
+  if(type.error||!['pair_once','pair_twice'].includes(type.data.lesson_plan)) throw new Error('1:1 결제는 4회 수강권 화면에서 등록해 주세요.');
   const existing = await db().from('coaching_monthly_registrations').select('id').eq('student_id',id).eq('service_month',month + '-01').maybeSingle();
   if (existing.error) throw new Error('등록 내역을 조회하지 못했습니다.');
   if (existing.data) {

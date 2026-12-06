@@ -1,0 +1,60 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { db } from '@/lib/supabase';
+import { requireLearning, requireLesson, validDate, uuid, koreanToday } from '@/lib/learning';
+const value=(f:FormData,k:string,max=2000)=>{const s=String(f.get(k)??'').trim();if(s.length>max)throw new Error('입력 길이를 확인해 주세요.');return s;};
+const refresh=()=>{revalidatePath('/learning');revalidatePath('/admin/operations/receipts');};
+export async function saveClass(f:FormData){
+ const me=await requireLearning();if(!me.admin)throw new Error('관리자만 반을 배정할 수 있습니다.');
+ const id=value(f,'id',36),name=value(f,'name',80),month=value(f,'month',7),ids=[...new Set(f.getAll('students').map(String))];
+ if(id&&!uuid(id))throw new Error('반을 확인해 주세요.');
+ if(!name||!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)||ids.length<1||ids.length>2||!ids.every(uuid))throw new Error('반 이름, 월, 학생 1~2명을 선택해 주세요.');
+ const students=await db().from('coaching_students').select('id,lesson_plan').in('id',ids);
+ if(students.error||students.data?.length!==ids.length)throw new Error('학생을 확인해 주세요.');
+ if(ids.length>1&&students.data.some(s=>!['pair_once','pair_twice'].includes(s.lesson_plan)))throw new Error('2인 반에는 2:1 수강생만 배정할 수 있습니다.');
+ const existing=await db().from('learning_classes').select('id,student_ids').eq('month',month+'-01');
+ if(existing.error)throw new Error('반 배정을 조회하지 못했습니다.');
+ if(existing.data.some(c=>c.id!==id&&c.student_ids.some((id:string)=>ids.includes(id))))throw new Error('해당 월에 이미 반이 배정된 학생이 있습니다.');
+ const payload={name,month:month+'-01',student_ids:ids,notice:value(f,'notice')};
+ const saved=id?await db().from('learning_classes').update(payload).eq('id',id).select('id').single():await db().from('learning_classes').insert(payload);
+ if(saved.error)throw new Error('반을 저장하지 못했습니다.');refresh();
+}
+export async function savePlan(f:FormData){
+ const {me,lesson}=await requireLesson(value(f,'sessionId',36));
+ const classId=value(f,'classId',36);
+ const c=await db().from('learning_classes').select('student_ids,month').eq('id',classId).single();
+ if(c.error||!c.data.student_ids.includes(lesson.student_id)||c.data.month.slice(0,7)!==lesson.lesson_date.slice(0,7))throw new Error('해당 반의 수업이 아닙니다.');
+ const key={class_id:classId,lesson_date:lesson.lesson_date,start_time:lesson.start_time,teacher_name:lesson.teacher_name};
+ const result=await db().from('learning_plans').upsert({...key,topic:value(f,'topic',120),content:value(f,'content'),preparation:value(f,'preparation',500),updated_at:new Date().toISOString()},{onConflict:'class_id,lesson_date,start_time,teacher_name'});
+ if(result.error)throw new Error('커리큘럼을 저장하지 못했습니다.');refresh();
+}
+export async function saveAttendance(f:FormData){
+ const {me,lesson}=await requireLesson(value(f,'sessionId',36));
+ const status=value(f,'status',20),reason=value(f,'reason',500);
+ if(!['present','late','absent','canceled','closure'].includes(status))throw new Error('출결 상태를 선택해 주세요.');
+ if(['present','late','absent'].includes(status)&&lesson.lesson_date>koreanToday())throw new Error('미래 수업의 출결은 확정할 수 없습니다.');
+ const decision=value(f,'deduct',10);
+ const deduct=['present','late'].includes(status)?true:status==='closure'?false:me.admin&&decision!==''?decision==='yes':null;
+ if(me.admin&&['absent','canceled'].includes(status)&&deduct!==null&&!reason)throw new Error('차감 결정 사유를 입력해 주세요.');
+ const old=await db().from('lesson_attendance').select('status,deduct').eq('session_id',lesson.id).maybeSingle();
+ if(old.error)throw new Error('기존 출결을 확인하지 못했습니다.');
+ if(!me.admin&&old.data&&['absent','canceled'].includes(old.data.status)&&old.data.deduct!==null)throw new Error('관리자가 차감을 결정한 출결은 관리자에게 정정을 요청해 주세요.');
+ const makeup=value(f,'makeupFor',36);
+ if(makeup){
+  if(!uuid(makeup)||makeup===lesson.id)throw new Error('원래 수업을 확인해 주세요.');
+  const original=await db().from('lesson_sessions').select('student_id').eq('id',makeup).single();
+  const attendance=await db().from('lesson_attendance').select('deduct').eq('session_id',makeup).single();
+  if(original.error||original.data.student_id!==lesson.student_id||attendance.error||attendance.data.deduct!==false)throw new Error('같은 학생의 미차감으로 확정된 수업만 보강에 연결할 수 있습니다.');
+ }
+ const r=await db().from('lesson_attendance').upsert({session_id:lesson.id,status,deduct,reason,makeup_for:makeup||null,updated_by:(me.admin?'admin:':'trainer:')+me.id,updated_at:new Date().toISOString()});
+ if(r.error)throw new Error('출결을 저장하지 못했습니다. 보강 연결을 확인해 주세요.');refresh();
+}
+export async function savePackage(f:FormData){
+ const me=await requireLearning();if(!me.admin)throw new Error('관리자만 결제를 등록할 수 있습니다.');
+ const student=value(f,'studentId',36),start=value(f,'startsOn',10),paid=value(f,'paidOn',10),amount=Number(value(f,'amount',12));
+ if(!uuid(student)||!validDate(start)||!validDate(paid)||paid>koreanToday()||!Number.isInteger(amount)||amount<0)throw new Error('결제일·시작일·금액을 확인해 주세요.');
+ const s=await db().from('coaching_students').select('lesson_plan').eq('id',student).single();
+ if(s.error||!['one_lead','one_team'].includes(s.data.lesson_plan))throw new Error('4회 수강권은 1:1 수강생만 등록할 수 있습니다.');
+ const r=await db().from('lesson_packages').insert({student_id:student,starts_on:start,paid_on:paid,amount});
+ if(r.error)throw new Error('결제를 저장하지 못했습니다. 동일 시작일의 중복 결제를 확인해 주세요.');refresh();
+}

@@ -21,6 +21,7 @@ export async function trainerRecordTuition(form: FormData) {
   const client=db();
   const student=await client.from('coaching_students').select('id,lesson_plan,homeroom_teacher,assistant_teacher,monthly_tuition,status').eq('id',studentId).or(`homeroom_teacher.eq.${identity.teacherName},assistant_teacher.eq.${identity.teacherName}`).single();
   if (student.error || !student.data || student.data.status==='archived') throw new Error('담당 학생만 수납을 확인할 수 있습니다.');
+  if (!['pair_once','pair_twice'].includes(student.data.lesson_plan)) throw new Error('1:1은 관리자가 4회 수강권으로 결제를 등록합니다.');
   const existing=await client.from('coaching_monthly_registrations').select('id,paid_date').eq('student_id',studentId).eq('service_month',month+'-01').maybeSingle();
   if (existing.error) throw new Error('수납 기록을 확인하지 못했습니다.');
   const oldDate=existing.data?.paid_date??null;
