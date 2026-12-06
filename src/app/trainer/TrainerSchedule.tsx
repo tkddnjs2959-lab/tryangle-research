@@ -9,11 +9,12 @@ const localDate=(date:Date)=>date.getFullYear()+'-'+String(date.getMonth()+1).pa
 export default function TrainerSchedule({month,sessions,ownedIds}:{month:string;sessions:Session[];ownedIds:string[]}){
  const [view,setView]=useState<'week'|'month'>('week');
  const [week,setWeek]=useState(0);
- const base=new Date(month+'-01T12:00:00');
+ const current=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+ const base=new Date((current.startsWith(month)?current:month+'-01')+'T12:00:00');
  base.setDate(base.getDate()-(base.getDay()+6)%7+week*7);
  const days=Array.from({length:7},(_,i)=>{const day=new Date(base);day.setDate(day.getDate()+i);return localDate(day)});
  const monthDays=Array.from({length:new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate()},(_,i)=>month+'-'+String(i+1).padStart(2,'0'));
- const hours=[...new Set(sessions.map(s=>s.start_time.slice(0,5)))].sort();
+ const hours=[...new Set([...Array.from({length:12},(_,i)=>String(i+10).padStart(2,'0')+':00'),...sessions.map(s=>s.start_time.slice(0,5))])].sort();
  const owned=new Set(ownedIds);
  const card=(items:Session[])=><div style={{display:'grid',gap:3}}>{items.map(s=><div key={s.id} style={{borderLeft:'4px solid '+(s.teacher_name==='김유리 T'?'#2563eb':'#ec4899'),background:s.teacher_name==='김유리 T'?'#eff6ff':'#fff1f7',padding:6,borderRadius:7,fontSize:12}}><strong>{s.start_time.slice(0,5)} {s.coaching_students?.name??'학생'}</strong><br/>{s.teacher_name} · {plans[s.coaching_students?.lesson_plan??'']??'수업'}{owned.has(s.student_id)&&<><br/><Link href={`/trainer?tab=students&student=${s.student_id}`}>학생 정보</Link></>}</div>)}</div>;
  return <section className={styles.block}><h2>{month} 전체 시간표</h2><p>담당 학생의 상세 정보만 열 수 있습니다.</p><div className={styles.summary}><button className={styles.btn} onClick={()=>setView('week')}>주간</button><button className={styles.btn} onClick={()=>setView('month')}>월간</button>{view==='week'&&<><button className={styles.btn} onClick={()=>setWeek(w=>w-1)}>이전 주</button><strong>{days[0]} ~ {days[6]}</strong><button className={styles.btn} onClick={()=>setWeek(w=>w+1)}>다음 주</button></>}</div>

@@ -17,10 +17,12 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   const tab=['schedule','students','receipts','profile'].includes(params.tab??'')?params.tab!:'schedule';
   const first=month+'-01';
   const next=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
+  const scheduleStart=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1,-6)).toISOString().slice(0,10);
+  const scheduleEnd=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),8)).toISOString().slice(0,10);
   const client=db();
   const [ownedResult,sessionsResult,registrationsResult]=await Promise.all([
     client.from('coaching_students').select('id,name,contact,birth_year,gender,residence,status,lesson_plan,homeroom_teacher,assistant_teacher,photo_path,school,first_start_date,monthly_tuition,note').or(`homeroom_teacher.eq.${me.teacherName},assistant_teacher.eq.${me.teacherName}`).neq('status','archived').order('name').limit(5000),
-    client.from('lesson_sessions').select('id,student_id,lesson_date,start_time,end_time,teacher_name,coaching_students(name,lesson_plan)').gte('lesson_date',first).lt('lesson_date',next).order('lesson_date').order('start_time').limit(5000),
+    client.from('lesson_sessions').select('id,student_id,lesson_date,start_time,end_time,teacher_name,coaching_students(name,lesson_plan)').gte('lesson_date',scheduleStart).lt('lesson_date',scheduleEnd).order('lesson_date').order('start_time').limit(10000),
     tab==='receipts'?client.from('coaching_monthly_registrations').select('student_id,paid_date,trainer_checked_at').eq('service_month',first).limit(5000):null,
   ]);
   if (ownedResult.error || sessionsResult.error || registrationsResult?.error) throw new Error('트레이너 자료를 불러오지 못했습니다.');
@@ -45,14 +47,14 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
         <h3>{selected.name} · {selected.status==='active'?'수강생':selected.status==='waitlist'?'대기생':selected.status}</h3>
         {selected.photo_path&&photos.get(selected.photo_path)&&<img src={photos.get(selected.photo_path)??''} alt={`${selected.name} 학생 사진`} style={{display:'block',width:'min(100%,420px)',maxHeight:520,objectFit:'contain',margin:'0 auto 20px',borderRadius:12}}/>}
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12}}>{[
-          ['이름',selected.name],['연락처',selected.contact],['출생년도',selected.birth_year],['성별',selected.gender==='female'?'여성':'남성'],['사는 곳',selected.residence],['학생 상태',selected.status],['수강 상품',plans[selected.lesson_plan??'']],['월 수강료',selected.monthly_tuition?.toLocaleString('ko-KR')+'원'],['담임 선생님',selected.homeroom_teacher],['부담임 선생님',selected.assistant_teacher],['첫 시작일',selected.first_start_date],['학교',selected.school],['이번 달 배정',sessions.filter(s=>s.student_id===selected.id).length+'타임']
+          ['이름',selected.name],['연락처',selected.contact],['출생년도',selected.birth_year],['성별',selected.gender==='female'?'여성':'남성'],['사는 곳',selected.residence],['학생 상태',selected.status],['수강 상품',plans[selected.lesson_plan??'']],['월 수강료',selected.monthly_tuition?.toLocaleString('ko-KR')+'원'],['담임 선생님',selected.homeroom_teacher],['부담임 선생님',selected.assistant_teacher],['첫 시작일',selected.first_start_date],['학교',selected.school],['이번 달 배정',sessions.filter(s=>s.student_id===selected.id&&s.lesson_date.startsWith(month)).length+'타임']
         ].map(([label,value])=><div key={String(label)} style={{border:'1px solid #eadde5',padding:10,borderRadius:8}}><small>{label}</small><br/><strong>{value||'미입력'}</strong></div>)}</div>
         {selected.note&&<p style={{whiteSpace:'pre-wrap'}}>학생 메모: {selected.note}</p>}
       </article>}
     </section>}
     {tab==='receipts'&&<section className={styles.block}><h2>{month} 담당 학생 수납</h2><p>선생님은 수납 확인만 표시합니다. 납부일은 관리자가 입력한 값을 보여줍니다.</p><div style={{overflowX:'auto'}}><table className={styles.table}><thead><tr><th>학생</th><th>배정 타임</th><th>다음 납부일</th><th>관리자 입력 납부일</th><th>수납 확인</th></tr></thead><tbody>
       {owned.filter(s=>['pair_once','pair_twice'].includes(s.lesson_plan)).sort((a,b)=>Number(Boolean(registrations.get(a.id)?.paid_date))-Number(Boolean(registrations.get(b.id)?.paid_date))||a.name.localeCompare(b.name,'ko')).map(s=><tr key={s.id}>
-        <td>{s.name}</td><td>{sessions.filter(x=>x.student_id===s.id).length}</td><td>{next}</td><td>{registrations.get(s.id)?.paid_date??'미입력'}</td>
+        <td>{s.name}</td><td>{sessions.filter(x=>x.student_id===s.id&&x.lesson_date.startsWith(month)).length}</td><td>{next}</td><td>{registrations.get(s.id)?.paid_date??'미입력'}</td>
         <td>{registrations.get(s.id)?.trainer_checked_at?'확인 완료':<form action={trainerRecordTuition}><input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={month}/><button className={styles.btn}>수납 확인</button></form>}</td>
       </tr>)}</tbody></table></div></section>}
   </main>;
