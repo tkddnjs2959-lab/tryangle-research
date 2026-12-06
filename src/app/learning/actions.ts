@@ -25,7 +25,7 @@ export async function savePlan(f:FormData){
  const c=await db().from('learning_classes').select('student_ids,month').eq('id',classId).single();
  if(c.error||!c.data.student_ids.includes(lesson.student_id)||c.data.month.slice(0,7)!==lesson.lesson_date.slice(0,7))throw new Error('해당 반의 수업이 아닙니다.');
  const key={class_id:classId,lesson_date:lesson.lesson_date,start_time:lesson.start_time,teacher_name:lesson.teacher_name};
- const result=await db().from('learning_plans').upsert({...key,topic:value(f,'topic',120),content:value(f,'content'),preparation:value(f,'preparation',500),updated_at:new Date().toISOString()},{onConflict:'class_id,lesson_date,start_time,teacher_name'});
+ const result=await db().from('learning_plans').upsert({...key,topic:'',content:value(f,'content'),preparation:'',updated_at:new Date().toISOString()},{onConflict:'class_id,lesson_date,start_time,teacher_name'});
  if(result.error)throw new Error('커리큘럼을 저장하지 못했습니다.');refresh();
 }
 export async function saveAttendance(f:FormData){

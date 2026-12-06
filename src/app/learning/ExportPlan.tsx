@@ -1,5 +1,5 @@
 'use client';
-type Row={date:string;time:string;teacher:string;topic:string;content:string;preparation:string};
+type Row={date:string;time:string;teacher:string;content:string};
 const weekdays=['일','월','화','수','목','금','토'];
 const weekStart=(date:string)=>{const d=new Date(`${date}T12:00:00Z`);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)};
 const addDays=(date:string,days:number)=>{const d=new Date(`${date}T12:00:00Z`);d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)};
@@ -9,7 +9,7 @@ export default function ExportPlan({name,month,notice,rows}:{name:string;month:s
  const weeks:string[]=[];const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
  for(let week=weekStart(`${month}-01`);week<end;week=addDays(week,7))weeks.push(week);
  const entries=(week:string,day:number)=>rows.filter(r=>r.date===addDays(week,(day+6)%7));
- const content=(items:Row[])=>items.map(r=>[r.topic||'수업 내용 준비 중',r.content,r.preparation?`준비물·과제: ${r.preparation}`:''].filter(Boolean).join('\n')).join('\n');
+ const content=(items:Row[])=>items.map(r=>r.content||'수업 내용 준비 중').join('\n');
  function download(){
   if(!days.length)return;
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)return;
