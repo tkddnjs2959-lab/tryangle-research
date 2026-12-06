@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { signInTrainer, signOutTrainer, trainerIdentity, passwordHash, verifyTrainerPassword } from '@/lib/trainer-auth';
 import { db } from '@/lib/supabase';
+import { saveAttendance } from '@/app/learning/actions';
 
 export async function trainerLogin(form: FormData) {
   const id=String(form.get('loginId')??'').trim().toLowerCase();
@@ -11,6 +12,19 @@ export async function trainerLogin(form: FormData) {
   redirect('/trainer');
 }
 export async function trainerLogout() { await signOutTrainer(); redirect('/trainer/login'); }
+export async function saveTrainerScheduleAttendance(form: FormData) {
+  const identity=await trainerIdentity();
+  if(!identity)throw new Error('다시 로그인해 주세요.');
+  const sessionId=String(form.get('sessionId')??'');
+  if(!/^[0-9a-f-]{36}$/i.test(sessionId))throw new Error('수업을 확인해 주세요.');
+  const client=db();
+  const session=await client.from('lesson_sessions').select('student_id,teacher_name').eq('id',sessionId).maybeSingle();
+  if(session.error||!session.data||session.data.teacher_name!==identity.teacherName)throw new Error('담당 수업만 출결을 입력할 수 있습니다.');
+  const student=await client.from('coaching_students').select('id').eq('id',session.data.student_id).or(`homeroom_teacher.eq.${identity.teacherName},assistant_teacher.eq.${identity.teacherName}`).neq('status','archived').maybeSingle();
+  if(student.error||!student.data)throw new Error('담당 학생만 출결을 입력할 수 있습니다.');
+  await saveAttendance(form);
+  revalidatePath('/trainer');
+}
 export async function trainerRecordTuition(form: FormData) {
   const identity=await trainerIdentity();
   if (!identity) redirect('/trainer/login');

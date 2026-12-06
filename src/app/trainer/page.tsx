@@ -30,6 +30,10 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   const owned=ownedResult.data??[];
   const ownedIds=new Set(owned.map(s=>s.id));
   const sessions=sessionsResult.data??[];
+  const attendanceIds=tab==='schedule'?sessions.filter(s=>s.teacher_name===me.teacherName&&ownedIds.has(s.student_id)).map(s=>s.id):[];
+  const attendanceResult=attendanceIds.length?await client.from('lesson_attendance').select('session_id,status,reason,deduct').in('session_id',attendanceIds).limit(10000):null;
+  if(attendanceResult?.error)throw new Error('출결 정보를 불러오지 못했습니다.');
+  const attendance=Object.fromEntries((attendanceResult?.data??[]).map(a=>[a.session_id,{status:a.status,reason:a.reason??'',deduct:a.deduct}]));
   const registrations=new Map((registrationsResult?.data??[]).filter(r=>ownedIds.has(r.student_id)).map(r=>[r.student_id,r]));
   const selected=owned.find(s=>s.id===params.student);
   const paths=owned.map(s=>s.photo_path).filter((path):path is string=>Boolean(path));
@@ -39,10 +43,10 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   return <main className={styles.page}>
     <Link className={styles.btn} href="/learning">월간 커리큘럼·출결 작성</Link>
     <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>{me.displayName} · 트레이너</h1></div><form action={trainerLogout}><button className={styles.btn}>로그아웃</button></form></header>
-    <nav className={styles.tabs}>{[['schedule','시간표'],['students','내 학생'],['receipts','내 수납'],['profile','개인정보 변경']].map(([key,label])=><Link className={`${styles.tab} ${tab===key?styles.tabOn:''}`} key={key} href={`/trainer?tab=${key}&month=${month}`}>{label}</Link>)}</nav>
+    <nav className={styles.tabs}>{[['schedule','시간표'],['students','내 학생'],['receipts','내 수납'],['profile','개인정보 변경']].map(([key,label])=><Link className={`${styles.tab} ${tab===key?styles.tabOn:''}`} key={key} href={`/trainer?tab=${key}&month=${month}`}>{label}</Link>)}<Link className={styles.tab} href={`/learning?tab=plans&month=${month}`}>월 커리큘럼</Link></nav>
     {(tab==='schedule'||tab==='receipts')&&<form><input type="hidden" name="tab" value={tab}/><label>조회 월 <input type="month" name="month" defaultValue={month}/></label><button className={styles.btn}>조회</button></form>}
     {tab==='profile'&&<section className={styles.block}><h2>개인정보 변경</h2><p>로그인한 계정의 비밀번호를 변경합니다.</p><form action={trainerChangePassword} style={{display:'grid',gap:12,maxWidth:420}}><label>현재 비밀번호<input className={styles.input} name="currentPassword" type="password" autoComplete="current-password" required/></label><label>새 비밀번호<input className={styles.input} name="newPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label><label>새 비밀번호 확인<input className={styles.input} name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label><button className={styles.btn}>비밀번호 변경</button></form></section>}
-    {tab==='schedule'&&<TrainerSchedule month={month} sessions={sessions.map(s=>({...s,coaching_students:s.coaching_students as unknown as {name:string;lesson_plan:string|null}|null}))} ownedIds={[...ownedIds]}/>}
+    {tab==='schedule'&&<TrainerSchedule month={month} sessions={sessions.map(s=>({...s,coaching_students:s.coaching_students as unknown as {name:string;lesson_plan:string|null}|null}))} ownedIds={[...ownedIds]} teacherName={me.teacherName} attendance={attendance}/>}
     {tab==='students'&&<section className={styles.block}><h2>담당 학생 {owned.length}명</h2><ul className={styles.respList}>{owned.map(s=><li key={s.id} className={styles.resp}><div className={styles.respHead}>{s.photo_path&&photos.get(s.photo_path)&&<img className={styles.studentPhotoThumb} src={photos.get(s.photo_path)??''} alt=""/>}<Link className={styles.btn} href={`/trainer?tab=students&student=${s.id}`}>{s.name}</Link><span className={styles.meta}>{s.birth_year?`${s.birth_year}년생 · `:''}{s.gender==='female'?'여':'남'} · {s.contact??'연락처 미입력'} · {s.residence??'거주지 미입력'}</span></div></li>)}</ul>
       {selected&&<article style={{marginTop:16,padding:16,border:'1px solid #eadde5',borderRadius:10}}>
         <h3>{selected.name} · {selected.status==='active'?'수강생':selected.status==='waitlist'?'대기생':selected.status}</h3>
