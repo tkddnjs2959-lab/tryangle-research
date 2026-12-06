@@ -16,10 +16,10 @@ export default async function ClassManagement({month = koreanToday().slice(0, 7)
     <h2>반 배정</h2>
     <p>1:1은 학생 한 명, 2:1은 함께 수업받는 두 명을 배정합니다. 날짜와 선생님은 실제 시간표에서 연결됩니다.</p>
     <ActionForm action={saveClass}>
-      <label>적용 월 <input type="month" name="month" defaultValue={month} required /></label>
-      <label>반 이름 <input className={styles.input} name="name" maxLength={80} placeholder="월·수 14시 A반" required /></label>
-      <fieldset><legend>학생 선택 (1:1은 1명, 2:1은 2명)</legend>{(students.data ?? []).map(s => <label key={s.id} style={{display:'inline-flex',margin:7,gap:4}}><input type="checkbox" name="students" value={s.id}/>{s.name} · {s.lesson_plan?.startsWith('one_') ? '1:1' : '2:1'}</label>)}</fieldset>
-      <label>학생 안내 공지 <textarea className={styles.input} name="notice" maxLength={2000} /></label>
+      <label className={styles.formField}>적용 월 <input className={styles.input} type="month" name="month" defaultValue={month} required /></label>
+      <label className={styles.formField}>반 이름 <input className={styles.input} name="name" maxLength={80} placeholder="월·수 14시 A반" required /></label>
+      <fieldset className={styles.studentPicker}><legend>학생 선택 (1:1은 1명, 2:1은 2명)</legend>{(students.data ?? []).map(s => <label key={s.id}><input type="checkbox" name="students" value={s.id}/>{s.name} · {s.lesson_plan?.startsWith('one_') ? '1:1' : '2:1'}</label>)}</fieldset>
+      <label className={styles.formField}>학생 안내 공지 <textarea className={styles.input} name="notice" maxLength={2000} rows={3} /></label>
       <button className={styles.btn}>반 등록</button>
     </ActionForm>
     <h3>배정된 반</h3>

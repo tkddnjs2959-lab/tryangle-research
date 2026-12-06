@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { isLoggedIn } from '@/lib/admin-auth';
 import { listCoachingStudents } from '@/lib/admin-data';
 import { db } from '@/lib/supabase';
-import { logout } from '../actions';
 import AdminTabs from '../AdminTabs';
 import StudentDetails from './StudentDetails';
 import styles from '../admin.module.css';
@@ -52,13 +51,6 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
         <div>
           <div className={styles.brand}>JAUT 매체연기</div>
           <h1 className={styles.h1}>학생·등록</h1>
-        </div>
-        <div className={styles.topbarActions}>
-          <form action={logout}>
-            <button className={`${styles.btn} ${styles.ghost}`} type="submit">
-              로그아웃
-            </button>
-          </form>
         </div>
       </header>
 

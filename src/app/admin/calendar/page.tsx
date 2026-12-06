@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { isLoggedIn } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
 import AdminTabs from '../AdminTabs';
-import { logout } from '../actions';
 import { saveConsultation } from './actions';
 import styles from '../admin.module.css';
 
@@ -47,12 +46,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const leading = new Date(Date.UTC(year,monthNumber-1,1)).getUTCDay();
   const cells = Array.from({length: Math.ceil((leading+lastDay)/7)*7},(_,i) => i-leading+1);
   return <main className={styles.page}>
-    <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>상담·시작일 달력</h1></div><form action={logout}><button className={styles.btn}>로그아웃</button></form></header>
+    <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>상담·시작일 달력</h1></div></header>
     <AdminTabs active="calendar"/>
     <section className={styles.block}>
       <div style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:10, justifyContent:'space-between' }}>
-        <div style={{ display:'flex', alignItems:'center', gap:12 }}><Link className={styles.btn} href={`/admin/calendar?month=${previous}&kind=${kind}`}>‹ 이전 달</Link><h2 style={{ margin:0 }}>{year}년 {monthNumber}월</h2><Link className={styles.btn} href={`/admin/calendar?month=${next}&kind=${kind}`}>다음 달 ›</Link></div>
-        <div style={{ display:'flex', gap:6 }}>{[['all','전체'],['consultation','상담'],['start','첫 수업']].map(([value,label]) => <Link key={value} className={styles.btn} style={{ opacity:kind === value ? 1 : .55 }} href={`/admin/calendar?month=${month}&kind=${value}`}>{label}</Link>)}</div>
+        <div style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:12 }}><Link className={`${styles.btn} ${styles.ghost}`} href={`/admin/calendar?month=${previous}&kind=${kind}`}>‹ 이전 달</Link><h2 style={{ margin:0 }}>{year}년 {monthNumber}월</h2><Link className={`${styles.btn} ${styles.ghost}`} href={`/admin/calendar?month=${next}&kind=${kind}`}>다음 달 ›</Link></div>
+        <nav className={styles.subTabs} aria-label="달력 표시">{[['all','전체'],['consultation','상담'],['start','첫 수업']].map(([value,label]) => <Link key={value} aria-current={kind===value?'page':undefined} className={`${styles.tab} ${kind===value?styles.tabOn:''}`} href={`/admin/calendar?month=${month}&kind=${value}`}>{label}</Link>)}</nav>
       </div>
       <p style={{ margin:'12px 0', color:'#705e6a' }}>상담 {consultations.length}건 · 첫 수업 {starts.length}명 · 날짜를 누르면 아래에서 상담을 추가할 수 있습니다.</p>
       <div style={{ display:'grid', gridTemplateColumns:'repeat(7,minmax(0,1fr))', border:'1px solid #e8dfe5', borderRadius:12, overflow:'hidden', background:'#fff' }}>

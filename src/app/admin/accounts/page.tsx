@@ -23,8 +23,8 @@ export default async function AccountsPage() {
   return <main className={styles.page}>
     <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>선생님 관리</h1></div></header>
     <AdminTabs active="accounts" />
-    <section className={styles.block}>
-      <h2>선생님 등록</h2>
+    <details className={`${styles.block} ${styles.entryPanel}`}>
+      <summary>새 선생님 등록 <span>기본 정보와 로그인 계정을 함께 등록합니다.</span></summary>
       <p>기본 정보와 로그인 계정을 함께 등록합니다. 비밀번호는 12자 이상이며 저장 후 다시 볼 수 없습니다.</p>
       <form action={saveTrainerAccount} style={{ display: 'grid', gap: 14 }}>
         <div style={row}>
@@ -45,7 +45,7 @@ export default async function AccountsPage() {
         </div>
         <div><button className={styles.btn} type="submit">선생님 등록</button></div>
       </form>
-    </section>
+    </details>
     <section className={styles.block}>
       <h2>등록된 선생님 {accounts.length}명</h2>
       <p>관리자는 모든 선생님의 정보를 수정하고 비밀번호를 재설정할 수 있습니다. 비활성화하거나 비밀번호를 변경하면 기존 로그인이 종료됩니다.</p>

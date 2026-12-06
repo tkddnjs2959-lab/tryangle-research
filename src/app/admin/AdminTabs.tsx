@@ -8,7 +8,7 @@ import { logout } from './actions';
 
 const tabs = [
   ['notices', '/notices', '공지사항'],
-  ['learning', '/learning', '커리큘럼·출결'],
+  ['learning', '/learning', '커리큘럼'],
   ['schedule', '/admin/operations/schedule', '수업 시간표'],
   ['coaching', '/admin/coaching', '학생·등록'],
   ['calendar', '/admin/calendar', '상담·시작일 달력'],

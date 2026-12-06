@@ -23,8 +23,8 @@ export default function AddCoachingStudentForm() {
   );
 
   return (
-    <section className={styles.block}>
-      <h2 className={styles.blockTitle}>매체연기 학생 등록</h2>
+    <details className={`${styles.block} ${styles.entryPanel}`}>
+      <summary>새 학생 등록 <span>이름·수강 상품·시간을 입력해 학생을 추가합니다.</span></summary>
       <p className={styles.blockHint}>연락처는 선택 입력입니다.</p>
       <form ref={ref} action={action} className={styles.addForm}>
         <input className={styles.input} name="name" placeholder="이름" required />
@@ -50,6 +50,6 @@ export default function AddCoachingStudentForm() {
         </button>
       </form>
       {error && <p className={styles.error}>{error}</p>}
-    </section>
+    </details>
   );
 }

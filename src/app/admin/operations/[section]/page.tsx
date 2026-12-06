@@ -64,13 +64,13 @@ export default async function Page({ params, searchParams }: {
   const confirmedRevenue = priced.filter(row => row.lesson_date < today).reduce((sum, row) => sum + Number(row.amount) / Number(row.count), 0);
   const estimatedRevenue = priced.filter(row => row.lesson_date >= today).reduce((sum, row) => sum + Number(row.amount) / Number(row.count), 0);
   return <main className={styles.page}>
-    <header className={styles.topbar}><h1 className={styles.h1}>{sections[section]}</h1></header>
+    <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>{sections[section]}</h1></div></header>
     <AdminTabs active={section}/>
     <div className={styles.searchForm} style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
       <Link className={styles.btn} href={`/admin/operations/${section}?month=${previousMonth}`} aria-label="이전 달">‹</Link>
       <strong>{month.slice(0,4)}년 {Number(month.slice(5))}월</strong>
       <Link className={styles.btn} href={`/admin/operations/${section}?month=${nextMonth}`} aria-label="다음 달">›</Link>
-      <form><label>조회 월 <input type="month" name="month" defaultValue={month}/></label> <button className={styles.btn}>조회</button></form>
+      <form className={styles.toolbar}><label>조회 월 <input className={styles.input} type="month" name="month" defaultValue={month}/></label> <button className={styles.btn}>조회</button></form>
     </div>
     {(section === 'receipts' || section === 'closing') && <MonthlyManagement month={month} section={section} query={search.q ?? ''} status={search.status ?? 'all'} plan={search.plan ?? 'all'} teacher={search.teacher ?? 'all'} />}
     {section === 'schedule' && <ScheduleBoard key={month} month={month} initialDate={search.focus&&/^20\d\d-\d\d-\d\d$/.test(search.focus)&&!Number.isNaN(Date.parse(search.focus))?search.focus:undefined} sessions={scheduleData?.data ?? []} students={studentsData?.data ?? []} closures={closuresData?.data ?? []} clearedWeeks={(clearedData?.data??[]).map(row=>row.week_start)} firstLessonDates={firstDates} /> }
