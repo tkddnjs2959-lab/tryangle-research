@@ -20,7 +20,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
  const me=await learningIdentity();if(!me)redirect('/admin/login');
  const search=await searchParams,today=koreanToday();
  const month=/^20\d{2}-(0[1-9]|1[0-2])$/.test(search.month??'')?search.month!:today.slice(0,7);
- const tab=['plans','classes','attendance','billing'].includes(search.tab??'')?search.tab!:'plans';
+ const tab=me.admin&&['plans','classes','attendance','billing'].includes(search.tab??'')?search.tab!: 'plans';
  const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
  const client=db();
  const [st,cl,pl,at,pk]=await Promise.all([
@@ -42,9 +42,9 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
  const packages=pk?.data??[];
  const privateStudents=students.filter(s=>['one_lead','one_team'].includes(s.lesson_plan));
  const balances=privateStudents.map(s=>{const p=packages.filter(p=>p.student_id===s.id);const first=p[0]?.starts_on;const used=first?sessions.filter(l=>l.student_id===s.id&&l.lesson_date>=first&&attendance.get(l.id)?.deduct===true).length:0;return {student:s,packages:p,used,remaining:p.length*4-used};}).sort((a,b)=>(a.packages.length?a.remaining:-999)-(b.packages.length?b.remaining:-999));
- return <main className={styles.page}><header className={styles.topbar}><h1 className={styles.h1}>커리큘럼·출결</h1></header>
+ return <main className={styles.page}><header className={styles.topbar}><h1 className={styles.h1}>{me.admin?'커리큘럼·출결':'월간 커리큘럼'}</h1></header>
   {me.admin?<AdminTabs active="learning"/>:<><Link href="/trainer">내 수업으로</Link><form action={trainerLogout}><button>로그아웃</button></form></>}
-  <nav className={styles.tabs}>{[['plans','월간 커리큘럼'],...(me.admin?[['classes','반 배정']]:[]),['attendance','출결 관리'],...(me.admin?[['billing','1:1 수강권']]:[])].map(([key,label])=><Link key={key} className={styles.tab} href={`/learning?tab=${key}&month=${month}`}>{label}</Link>)}</nav>
+  {me.admin&&<nav className={styles.tabs}>{[['plans','월간 커리큘럼'],['classes','반 배정'],['attendance','출결 관리'],['billing','1:1 수강권']].map(([key,label])=><Link key={key} className={styles.tab} href={`/learning?tab=${key}&month=${month}`}>{label}</Link>)}</nav>}
   <form><input type="hidden" name="tab" value={tab}/><label>조회 월 <input type="month" name="month" defaultValue={month}/></label> <button>조회</button></form>
   {tab==='classes'&&me.admin&&<ClassManagement month={month} />}
   {tab==='plans'&&<>
