@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { studentIdentity } from '@/lib/student-auth';
 import { db } from '@/lib/supabase';
+import { ensureRecurringSchedule } from '@/lib/recurring-schedule';
 import { studentLogout } from './actions';
 import PasswordForm from './PasswordForm';
 import styles from '../admin/admin.module.css';
@@ -16,6 +17,7 @@ export default async function StudentPage({searchParams}:{searchParams:Promise<{
  const first=`${month}-01`,next=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
  const client=db();
  if(me.mustChangePassword)return <main className={styles.loginPage}><div className={styles.loginBox}><h1>첫 로그인 비밀번호 변경</h1><p>초기 비밀번호를 새 비밀번호로 변경한 뒤 이용할 수 있습니다.</p><PasswordForm/><form action={studentLogout}><button className={styles.ghost}>로그아웃</button></form></div></main>;
+ await ensureRecurringSchedule(first,next,{studentId:me.id});
  const [sessions,classes,announcements,feedback]=await Promise.all([
   client.from('lesson_sessions').select('id,lesson_date,start_time,end_time,teacher_name').eq('student_id',me.id).gte('lesson_date',first).lt('lesson_date',next).order('lesson_date').order('start_time').limit(200),
   client.from('learning_classes').select('id,name,notice').eq('month',first).contains('student_ids',[me.id]).limit(50),

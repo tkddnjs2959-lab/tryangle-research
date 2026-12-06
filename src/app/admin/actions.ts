@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createHash, randomUUID } from 'node:crypto';
+import { validWeeklySchedule } from '@/lib/recurring-schedule';
 import { checkAdminId, checkPassword, createSession, currentAdminIdentity, destroySession, ensureLegacyAdminAccount, findActiveAdminAccountById, revokeOtherAdminSessions, type AdminRole } from '@/lib/admin-auth';
 import { isMfaRequired, verifyAdminTotp } from '@/lib/admin-mfa';
 import { getActorAccountById, getActorKakaoRefreshToken, getActorNotificationToken, unlinkActorFromKakao } from '@/lib/actor-account';
@@ -358,6 +359,9 @@ export async function addCoachingStudent(_prev: string | null, form: FormData): 
   const university = String(form.get('university') ?? '').trim();
   const actingLevel = String(form.get('actingLevel') ?? '').trim();
   if (university.length > 120 || (actingLevel && !['상','중상','중','중하','하'].includes(actingLevel))) return '대학교와 연기 레벨을 확인해 주세요.';
+  let weeklySchedule:unknown;
+  try { weeklySchedule=JSON.parse(String(form.get('weeklySchedule')??'[]')); } catch { return '매주 수업 시간을 확인해 주세요.'; }
+  if(!validWeeklySchedule(weeklySchedule)||(weeklySchedule.length>0&&!lessonPlan)||(lessonPlan==='one_lead'&&weeklySchedule.some(slot=>slot.teacher!=='이주아 T'))||(lessonPlan==='one_team'&&weeklySchedule.some(slot=>slot.teacher!=='김유리 T'))||(lessonPlan==='pair_once'&&weeklySchedule.length>1)||(lessonPlan?.startsWith('pair_')&&(homeroomTeacher||assistantTeacher)&&weeklySchedule.some(slot=>![homeroomTeacher,assistantTeacher].includes(slot.teacher))))return '매주 수업 요일·시간·담당 선생님을 확인해 주세요.';
   const tuitionRaw = String(form.get('monthlyTuition') ?? '').trim();
   const monthlyTuition = tuitionRaw ? Number(tuitionRaw.replaceAll(',', '')) : null;
   if (monthlyTuition !== null && (!Number.isSafeInteger(monthlyTuition) || monthlyTuition < 0 || monthlyTuition > 100000000)) return '수강 금액을 확인해 주세요.';
@@ -391,6 +395,7 @@ export async function addCoachingStudent(_prev: string | null, form: FormData): 
       id: studentId, photoPath, name, birthYear, gender, contact, residence: residence || null,
       lessonPlan, homeroomTeacher, assistantTeacher, monthlyTuition, status, firstStartDate: firstStartDate || null,
       university: university || null, actingLevel: actingLevel || null,
+      weeklySchedule,
     });
   } catch {
     if (photoPath) {

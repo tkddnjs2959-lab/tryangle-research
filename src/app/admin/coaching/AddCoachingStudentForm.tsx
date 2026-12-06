@@ -5,6 +5,7 @@ import { addCoachingStudent } from '../actions';
 import styles from '../admin.module.css';
 import TuitionInput from './TuitionInput';
 import OptimizedStudentPhotoField from './OptimizedStudentPhotoField';
+import WeeklyScheduleField from './WeeklyScheduleField';
 
 export default function AddCoachingStudentForm() {
   const ref = useRef<HTMLFormElement>(null);
@@ -43,6 +44,7 @@ export default function AddCoachingStudentForm() {
         <select className={styles.input} name="status" defaultValue="active"><option value="active">수강생</option><option value="waitlist">대기생</option><option value="unregistered">미등록</option><option value="leave">휴학생</option><option value="withdrawn">퇴원생</option></select>
         <select className={styles.input} name="homeroomTeacher" defaultValue=""><option value="">담임 미배정</option><option>이주아 T</option><option>김유리 T</option></select>
         <select className={styles.input} name="assistantTeacher" defaultValue=""><option value="">부담임 미배정</option><option>이주아 T</option><option>김유리 T</option></select>
+        <WeeklyScheduleField key={photoFieldKey}/>
         <button className={styles.btn} type="submit" disabled={pending}>
           {pending ? '등록 중…' : '등록'}
         </button>

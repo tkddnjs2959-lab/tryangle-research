@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { trainerIdentity } from '@/lib/trainer-auth';
 import { db } from '@/lib/supabase';
+import { ensureRecurringSchedule } from '@/lib/recurring-schedule';
 import { trainerLogout, trainerRecordTuition, trainerChangePassword } from './actions';
 import styles from '../admin/admin.module.css';
 import TrainerSchedule from './TrainerSchedule';
@@ -25,6 +26,7 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   const next=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
   const scheduleStart=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1,-6)).toISOString().slice(0,10);
   const scheduleEnd=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),8)).toISOString().slice(0,10);
+  await ensureRecurringSchedule(scheduleStart,scheduleEnd,{teacher:me.teacherName});
   const client=db();
   const [ownedResult,sessionsResult,registrationsResult]=await Promise.all([
     client.from('coaching_students').select('id,name,contact,birth_year,gender,residence,status,lesson_plan,homeroom_teacher,assistant_teacher,photo_path,school,university,level,first_start_date,monthly_tuition,note').or(`homeroom_teacher.eq.${me.teacherName},assistant_teacher.eq.${me.teacherName}`).neq('status','archived').order('name').limit(5000),

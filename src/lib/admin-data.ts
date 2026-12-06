@@ -677,6 +677,7 @@ export type CoachingStudentRow = {
   homeroomTeacher: string | null;
   assistantTeacher: string | null;
   preferredSlots: { day: number; start: string; end: string }[];
+  weeklySchedule: { day: number; start: string; end: string; teacher: string }[];
   firstStartDate: string | null;
   photoPath: string | null;
   actor: {
@@ -730,6 +731,7 @@ type CoachingStudentDbRow = {
   homeroom_teacher: string | null;
   assistant_teacher: string | null;
   preferred_slots: { day: number; start: string; end: string }[] | null;
+  weekly_schedule: { day: number; start: string; end: string; teacher: string }[] | null;
   first_start_date: string | null;
   photo_path: string | null;
 };
@@ -746,7 +748,7 @@ export async function listCoachingStudents(
   const client = db();
   let query = client
     .from('coaching_students')
-    .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, monthly_tuition, first_start_date, photo_path', { count: 'exact' })
+    .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, monthly_tuition, first_start_date, photo_path', { count: 'exact' })
     ;
 
   if (filters.gender) query = query.eq('gender', filters.gender);
@@ -779,7 +781,7 @@ export async function listCoachingStudents(
         .order('name', { ascending: true }).order('id', { ascending: true })
         .range(0, end),
       client.from('coaching_students')
-        .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, monthly_tuition, first_start_date, photo_path')
+        .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, monthly_tuition, first_start_date, photo_path')
         .neq('status', 'archived').is('birth_year', null)
         .ilike('name', `%${filters.query ?? ''}%`)
         .order('name', { ascending: true }).order('id', { ascending: true })
@@ -807,7 +809,7 @@ export async function listCoachingStudents(
     data = allMatches.slice(start, start + pageSize);
   } else {
     let batchQuery = client.from('coaching_students')
-      .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, monthly_tuition, first_start_date, photo_path')
+      .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, monthly_tuition, first_start_date, photo_path')
       .neq('status', 'archived')
       .is('birth_year', null);
     if (filters.gender) batchQuery = batchQuery.eq('gender', filters.gender);
@@ -850,6 +852,7 @@ export async function listCoachingStudents(
       homeroomTeacher: r.homeroom_teacher,
       assistantTeacher: r.assistant_teacher,
       preferredSlots: r.preferred_slots ?? [],
+      weeklySchedule: r.weekly_schedule ?? [],
       firstStartDate: r.first_start_date,
       photoPath: r.photo_path,
       createdAt: r.created_at,
@@ -935,6 +938,7 @@ export async function createCoachingStudent(input: {
   residence: string | null;
   university?: string | null;
   actingLevel?: string | null;
+  weeklySchedule?: { day: number; start: string; end: string; teacher: string }[];
   monthlyTuition?: number | null;
   status?: string;
   lessonPlan?: string | null;
@@ -953,6 +957,7 @@ export async function createCoachingStudent(input: {
     residence: input.residence,
     university: input.university ?? null,
     level: input.actingLevel ?? null,
+    weekly_schedule: input.weeklySchedule ?? [],
     monthly_tuition: input.monthlyTuition ?? null,
     status: input.status ?? 'active',
     lesson_plan: input.lessonPlan ?? null,

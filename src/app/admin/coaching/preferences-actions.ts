@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
+import { validWeeklySchedule } from '@/lib/recurring-schedule';
 
 export async function saveStudentPreferences(form: FormData) {
   if (!(await currentAdminIdentity())) throw new Error('로그인이 필요합니다.');
@@ -24,6 +25,9 @@ export async function saveStudentPreferences(form: FormData) {
   const university = String(form.get('university') ?? '').trim();
   const actingLevel = String(form.get('actingLevel') ?? '').trim();
   if (university.length > 120 || (actingLevel && !['상','중상','중','중하','하'].includes(actingLevel))) throw new Error('대학교와 연기 레벨을 확인해 주세요.');
+  let weeklySchedule:unknown;
+  try { weeklySchedule=JSON.parse(String(form.get('weeklySchedule')??'[]')); } catch { throw new Error('매주 수업 시간을 확인해 주세요.'); }
+  if(!validWeeklySchedule(weeklySchedule)||(weeklySchedule.length>0&&!plan)||(plan==='one_lead'&&weeklySchedule.some(slot=>slot.teacher!=='이주아 T'))||(plan==='one_team'&&weeklySchedule.some(slot=>slot.teacher!=='김유리 T'))||(plan==='pair_once'&&weeklySchedule.length>1)||(plan.startsWith('pair_')&&(teacher||assistantTeacher)&&weeklySchedule.some(slot=>![teacher,assistantTeacher].includes(slot.teacher))))throw new Error('매주 수업 요일·시간·담당 선생님을 확인해 주세요.');
   if (assistantTeacher && !['이주아 T','김유리 T'].includes(assistantTeacher)) throw new Error('부담임을 확인해 주세요.');
   if (!['active','waitlist','unregistered','leave','withdrawn'].includes(status)) throw new Error('학생 상태를 확인해 주세요.');
   if (!/^[0-9a-f-]{36}$/i.test(id) || !name || name.length > 120 || contact.length > 120 || residence.length > 120 || note.length > 2000 || !['female','male'].includes(gender) || (birthYear !== null && (!Number.isInteger(birthYear) || birthYear < 1900 || birthYear > 2100)) || (plan && !['one_lead','one_team','pair_once','pair_twice'].includes(plan)) || (teacher && !['이주아 T','김유리 T'].includes(teacher))) throw new Error('학생 정보를 확인해 주세요.');
@@ -34,6 +38,7 @@ export async function saveStudentPreferences(form: FormData) {
     birth_year: birthYear, gender, status, lesson_plan: plan || null,
     homeroom_teacher: teacher || null, assistant_teacher: assistantTeacher || null, first_start_date: firstStartDate || null, monthly_tuition: monthlyTuition,
     university: university || null, level: actingLevel || null,
+    weekly_schedule: weeklySchedule,
   }).eq('id', id).neq('status','archived').select('id').single();
   if (result.error) throw new Error('학생 정보를 저장하지 못했습니다.');
   revalidatePath('/admin/coaching');

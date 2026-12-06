@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { saveSession, removeSession, moveSession, setScheduleClosure } from './actions';
+import { saveSession, removeSession, moveSession, setScheduleClosure, clearScheduleWeek } from './actions';
 import styles from '../../admin.module.css';
 import ScheduleAttendance from './ScheduleAttendance';
 
@@ -18,9 +18,10 @@ const addHour = (time: string) => {
 };
 const localDate = (date: Date) => date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' + String(date.getDate()).padStart(2,'0');
 
-export default function ScheduleBoard({ month, sessions, students, closures, firstLessonDates }: { month: string; sessions: Session[]; students: Student[]; closures: { period_type: string; period_key: string }[]; firstLessonDates: Record<string,string> }) {
+export default function ScheduleBoard({ month, initialDate, sessions, students, closures, clearedWeeks, firstLessonDates }: { month: string; initialDate?:string; sessions: Session[]; students: Student[]; closures: { period_type: string; period_key: string }[]; clearedWeeks:string[]; firstLessonDates: Record<string,string> }) {
   const [query, setQuery] = useState('');
   const [closedPeriods, setClosedPeriods] = useState(closures);
+  const [cleared, setCleared] = useState(clearedWeeks);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [recentAssignment, setRecentAssignment] = useState<Session | null>(null);
@@ -28,6 +29,7 @@ export default function ScheduleBoard({ month, sessions, students, closures, fir
   const [expanded, setExpanded] = useState<string | null>(null);
   const [selected, setSelected] = useState('');
   const [date, setDate] = useState(() => {
+    if(initialDate&&initialDate.startsWith(month))return initialDate;
     const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
     const today = localDate(now);
     return today.startsWith(month) ? today : month + '-01';
@@ -65,17 +67,19 @@ export default function ScheduleBoard({ month, sessions, students, closures, fir
       monday.setDate(monday.getDate() + 7);
       const to = localDate(monday);
       const assigned = displayedSessions.filter(item => item.student_id === student.id && item.lesson_date >= from && item.lesson_date < to);
-      return assigned.length === 0 ? student.homeroom_teacher : student.assistant_teacher;
+      return assigned.length === 0 ? student.homeroom_teacher : student.assistant_teacher ?? student.homeroom_teacher;
     }
     return student.homeroom_teacher || '이주아 T';
   };
   const weekKey = localDate(startOfWeek);
+  const weekCleared=cleared.includes(weekKey);
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
   const closingWeekEnd = new Date(startOfWeek);
   closingWeekEnd.setDate(closingWeekEnd.getDate() + 7);
   const weekIsPast = localDate(closingWeekEnd) <= today;
   const monthIsPast = month < today.slice(0, 7);
-  const firstOfMonth = new Date(startOfWeek.getFullYear(), startOfWeek.getMonth(), 1);
+  const labelDate = new Date(startOfWeek);labelDate.setDate(labelDate.getDate()+3);
+  const firstOfMonth = new Date(labelDate.getFullYear(), labelDate.getMonth(), 1);
   const firstMonday = new Date(firstOfMonth);
   firstMonday.setDate(1 - ((firstOfMonth.getDay() + 6) % 7));
   const weekNumber = Math.floor((startOfWeek.getTime() - firstMonday.getTime()) / (7 * 86400000)) + 1;
@@ -172,6 +176,13 @@ export default function ScheduleBoard({ month, sessions, students, closures, fir
     const next = new Date(Number(month.slice(0,4)), Number(month.slice(5)) - 1 + offset, 1);
     router.push('/admin/operations/schedule?month=' + next.getFullYear() + '-' + String(next.getMonth()+1).padStart(2,'0'));
   };
+  const shiftWeek=(offset:number)=>{
+    const target=new Date(startOfWeek);target.setDate(target.getDate()+offset*7);
+    const loadedStart=new Date(Number(month.slice(0,4)),Number(month.slice(5))-1,-6);
+    const loadedEnd=new Date(Number(month.slice(0,4)),Number(month.slice(5)),8);
+    if(target<loadedStart||target>=loadedEnd){const focus=new Date(target);focus.setDate(focus.getDate()+3);router.push(`/admin/operations/schedule?month=${localDate(focus).slice(0,7)}&focus=${localDate(focus)}`);}
+    else setWeek(value=>value+offset);
+  };
   const grouped = new Map<string, Session[]>();
   for (const item of displayedSessions) {
     const key = [item.lesson_date, item.start_time, item.end_time, item.teacher_name].join('|');
@@ -240,11 +251,11 @@ export default function ScheduleBoard({ month, sessions, students, closures, fir
   const lessonCount = (items: Session[]) => new Set(items.map(item => [item.lesson_date,item.start_time,item.end_time,item.teacher_name].join('|'))).size;
   const downloadWeek = () => {
     const canvas = document.createElement('canvas');
-    const width = 1680;
+    const width = 2100;
     const left = 96;
     const column = (width - left) / 7;
-    const rowHeight = 112;
-    const top = 180;
+    const rowHeight = 150;
+    const top = 145;
     canvas.width = width;
     canvas.height = top + hourLabels.length * rowHeight + 48;
     const context = canvas.getContext('2d');
@@ -252,17 +263,10 @@ export default function ScheduleBoard({ month, sessions, students, closures, fir
     context.fillStyle = '#fff';
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = '#2d1727';
-    context.font = 'bold 30px sans-serif';
-    context.fillText('주간 수업 시간표', 32, 46);
-    context.font = '20px sans-serif';
-    context.fillText(days[0] + ' ~ ' + days[6], 32, 80);
-    context.fillText('수업 ' + lessonCount(weekSessions) + '타임 · 전체 학생 ' + new Set(weekSessions.map(item => item.student_id)).size + '명', 32, 112);
-    teachers.forEach((name, index) => {
-      context.fillStyle = colors[name];
-      context.fillRect(34 + index * 290, 130, 16, 16);
-      context.fillStyle = '#2d1727';
-      context.fillText(name, 60 + index * 290, 145);
-    });
+    context.font = 'bold 42px sans-serif';
+    context.fillText(`${labelDate.getMonth()+1}월 ${weekNumber}주차 주간 수업 시간표`, 32, 58);
+    context.font = '22px sans-serif';
+    context.fillText(days[0] + ' ~ ' + days[6], 32, 98);
     context.strokeStyle = '#ddd2d9';
     context.lineWidth = 1;
     days.forEach((day, index) => {
@@ -278,15 +282,18 @@ export default function ScheduleBoard({ month, sessions, students, closures, fir
         context.strokeRect(x, y, column, rowHeight);
         const items = lessons.filter(lesson => lesson.date === day && lesson.start === hour);
         items.forEach((lesson, itemIndex) => {
-          const cardY = y + 7 + itemIndex * 48;
+          const cardY = y + 5 + itemIndex * 72;
+          context.fillStyle = lesson.teacher === '김유리 T' ? '#eff6ff' : '#fff1f7';
+          context.fillRect(x + 5, cardY, column - 10, 68);
+          context.strokeStyle = lesson.teacher === '김유리 T' ? '#bfdbfe' : '#f9cddd';
+          context.strokeRect(x + 5, cardY, column - 10, 68);
           context.fillStyle = colors[lesson.teacher] ?? '#777';
-          context.fillRect(x + 7, cardY, 5, 42);
+          context.fillRect(x + 5, cardY, 6, 68);
           context.fillStyle = '#32202d';
           context.font = 'bold 16px sans-serif';
-          const namesText = lesson.items.map(item => names.get(item.student_id)?.name ?? '학생').join(' · ');
-          context.fillText(namesText.slice(0, 14), x + 18, cardY + 18);
+          lesson.items.forEach((item,index)=>context.fillText(names.get(item.student_id)?.name ?? '학생',x+18,cardY+21+index*20,column-34));
           context.font = '14px sans-serif';
-          context.fillText((plans[names.get(lesson.items[0].student_id)?.lesson_plan ?? ''] ?? '1:1') + ' · ' + lesson.teacher, x + 18, cardY + 37);
+          context.fillText((plans[names.get(lesson.items[0].student_id)?.lesson_plan ?? ''] ?? '1:1') + ' · ' + lesson.teacher, x + 18, cardY + 60, column-34);
         });
       });
     });
@@ -325,12 +332,13 @@ export default function ScheduleBoard({ month, sessions, students, closures, fir
       <button type="button" className={styles.btn} onClick={() => shiftMonth(-1)}>← 이전 달</button><strong>{month}</strong><button type="button" className={styles.btn} onClick={() => shiftMonth(1)}>다음 달 →</button>
       <button type="button" className={styles.btn} onClick={() => setView('week')}>주간</button>
       <button type="button" className={styles.btn} onClick={() => setView('month')}>월간</button>
-      {view === 'week' && <><button type="button" className={styles.btn} onClick={downloadWeek}>주간 시간표 다운로드</button><button type="button" className={styles.btn} onClick={() => setWeek(value => value - 1)}>이전 주</button><button type="button" className={styles.btn} onClick={() => setWeek(value => value + 1)}>다음 주</button></>}
+      {view === 'week' && <><button type="button" className={styles.btn} onClick={downloadWeek}>주간 시간표 다운로드</button><button type="button" className={styles.btn} onClick={() => shiftWeek(-1)}>이전 주</button><button type="button" className={styles.btn} onClick={() => shiftWeek(1)}>다음 주</button></>}
+      {view==='week'&&<button type="button" className={styles.ghost} disabled={pending||selectedClosed} onClick={()=>{const restore=weekCleared;if(!restore&&!window.confirm(`${labelDate.getMonth()+1}월 ${weekNumber}주차 수업 ${weekSessions.length}건을 삭제할까요? 출결·피드백이 기록된 주차는 삭제할 수 없습니다.`))return;const form=new FormData();form.set('week',weekKey);form.set('restore',String(restore));startTransition(async()=>{try{const result=await clearScheduleWeek(form);if(!result.ok){setError(result.message);return;}setCleared(previous=>restore?previous.filter(key=>key!==weekKey):[...previous,weekKey]);setNotice(result.message);setError('');router.refresh();}catch(e){setError(e instanceof Error?e.message:'주차를 변경하지 못했습니다.');}});}}>{weekCleared?'이 주차 자동 배정 다시 켜기':'이 주차 데이터 삭제'}</button>}
     </div>
     {(view === 'week' ? weekIsPast : monthIsPast) && <button type="button" className={styles.btn} disabled={pending} onClick={() => toggleClosure(view, view === 'week' ? weekKey : month, !selectedClosed)}>{selectedClosed ? '마감 해제' : (view === 'week' ? '이 주차 마감' : '이 달 마감')}</button>}
     {view === 'week' ? <div style={{ overflowX:'auto' }}>
       <div style={{ display:'grid', gridTemplateColumns:'68px repeat(7,minmax(145px,1fr))', minWidth:1100, border:'1px solid #e8dfe5', borderRadius:12, overflow:'hidden', background:'#fff' }}>
-        <div style={{ gridColumn:'1 / -1', padding:'12px 16px', background:'#fff0f7', color:'#3a1730', fontSize:19, fontWeight:800 }}>{startOfWeek.getMonth() + 1}월 {weekNumber}주차 · {days[0].slice(5)}~{days[6].slice(5)} {days.every(isLocked) ? '· 마감' : ''}</div>
+        <div style={{ gridColumn:'1 / -1', padding:'12px 16px', background:'#fff0f7', color:'#3a1730', fontSize:19, fontWeight:800 }}>{labelDate.getMonth() + 1}월 {weekNumber}주차 · {days[0].slice(5)}~{days[6].slice(5)} {days.every(isLocked) ? '· 마감' : ''}</div>
         <div style={{ padding:12, background:'#fcf5f9', color:'#513446', fontWeight:700, borderRight:'1px solid #e8dfe5' }}>시간</div>
         {days.map(day => <button type="button" key={day} onClick={() => setDate(day)} style={{ background:date === day ? '#fce6f1' : '#fcf5f9', color:'#3a1730', fontWeight:700, border:'none', borderLeft:'1px solid #e8dfe5', padding:12, cursor:'pointer' }}>
           {day.slice(5)} ({'일월화수목금토'[new Date(day + 'T12:00:00').getDay()]})
