@@ -13,6 +13,8 @@ const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(
 export default async function TrainerPage({searchParams}:{searchParams:Promise<{month?:string;tab?:string;student?:string}>}) {
   const me=await trainerIdentity();
   if (!me) redirect('/trainer/login');
+  const baseName=me.displayName.trim().replace(/(?:\s*·?\s*트레이너)+$/u,'').trim();
+  const trainerName=baseName?`${baseName} · 트레이너`:'트레이너';
   const params=await searchParams;
   const month=/^20\d{2}-(0[1-9]|1[0-2])$/.test(params.month??'')?params.month!:today().slice(0,7);
   const tab=['schedule','students','receipts','profile'].includes(params.tab??'')?params.tab!:'schedule';
@@ -41,9 +43,8 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   if(photoLinks?.error)throw new Error('학생 사진을 불러오지 못했습니다.');
   const photos=new Map((photoLinks?.data??[]).map(item=>[item.path,item.signedUrl]));
   return <main className={styles.page}>
-    <Link className={styles.btn} href="/learning">월간 커리큘럼·출결 작성</Link>
-    <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>{me.displayName} · 트레이너</h1></div><form action={trainerLogout}><button className={styles.btn}>로그아웃</button></form></header>
-    <nav className={styles.tabs}>{[['schedule','시간표'],['students','내 학생'],['receipts','내 수납'],['profile','개인정보 변경']].map(([key,label])=><Link className={`${styles.tab} ${tab===key?styles.tabOn:''}`} key={key} href={`/trainer?tab=${key}&month=${month}`}>{label}</Link>)}<Link className={styles.tab} href={`/learning?tab=plans&month=${month}`}>월 커리큘럼</Link></nav>
+    <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>{trainerName}</h1></div><form action={trainerLogout}><button className={styles.btn}>로그아웃</button></form></header>
+    <nav className={styles.tabs}>{[['schedule','시간표'],['students','내 학생'],['receipts','내 수납'],['profile','개인정보 변경']].map(([key,label])=><Link className={`${styles.tab} ${tab===key?styles.tabOn:''}`} key={key} href={`/trainer?tab=${key}&month=${month}`}>{label}</Link>)}<Link className={styles.tab} href={`/learning?tab=plans&month=${month}`}>월간 커리큘럼·출결 작성</Link></nav>
     {(tab==='schedule'||tab==='receipts')&&<form><input type="hidden" name="tab" value={tab}/><label>조회 월 <input type="month" name="month" defaultValue={month}/></label><button className={styles.btn}>조회</button></form>}
     {tab==='profile'&&<section className={styles.block}><h2>개인정보 변경</h2><p>로그인한 계정의 비밀번호를 변경합니다.</p><form action={trainerChangePassword} style={{display:'grid',gap:12,maxWidth:420}}><label>현재 비밀번호<input className={styles.input} name="currentPassword" type="password" autoComplete="current-password" required/></label><label>새 비밀번호<input className={styles.input} name="newPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label><label>새 비밀번호 확인<input className={styles.input} name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label><button className={styles.btn}>비밀번호 변경</button></form></section>}
     {tab==='schedule'&&<TrainerSchedule month={month} sessions={sessions.map(s=>({...s,coaching_students:s.coaching_students as unknown as {name:string;lesson_plan:string|null}|null}))} ownedIds={[...ownedIds]} teacherName={me.teacherName} attendance={attendance}/>}
