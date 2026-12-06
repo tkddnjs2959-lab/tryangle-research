@@ -23,15 +23,16 @@ export default function ExportPlan({name,month,notice,rows}:{name:string;month:s
   ctx.font='bold 27px sans-serif';ctx.fillText(`${Number(month.slice(5))}월 커리큘럼`,40,96);
   let y=125;
   const cell=(x:number,top:number,w:number,h:number,background:string)=>{ctx.fillStyle=background;ctx.fillRect(x,top,w,h);ctx.strokeStyle='#4e474b';ctx.lineWidth=1;ctx.strokeRect(x,top,w,h);};
+  const centered=(value:string,x:number,top:number,w:number,h:number)=>{ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(value,x+w/2,top+h/2,w-20);};
   for(const block of blocks){
-   cell(0,y,left,46,'#e7e4e7');ctx.fillStyle='#231d20';ctx.font='bold 18px sans-serif';ctx.fillText('교육일',40,y+29);
-   days.forEach((day,i)=>{const date=addDays(block.week,(day+6)%7),x=left+i*col;cell(x,y,col,46,'#e7e4e7');ctx.fillStyle='#231d20';ctx.font='bold 18px sans-serif';ctx.fillText(date.startsWith(month)?`${Number(date.slice(8))}일 (${weekdays[day]})`:'',x+12,y+29);});y+=46;
-   cell(0,y,left,block.height,'#faf9fa');ctx.fillStyle='#231d20';ctx.font='bold 18px sans-serif';ctx.fillText('트레이닝 내용',20,y+30);
-   days.forEach((day,i)=>{const x=left+i*col;cell(x,y,col,block.height,'#fff');ctx.fillStyle='#231d20';ctx.font='18px sans-serif';block.cells[i].forEach((line,index)=>ctx.fillText(line,x+12,y+29+index*26,col-24));});y+=block.height;
-   cell(0,y,left,40,'#faf9fa');ctx.fillStyle='#231d20';ctx.font='bold 18px sans-serif';ctx.fillText('트레이너',42,y+26);
-   days.forEach((day,i)=>{const x=left+i*col;cell(x,y,col,40,'#fff');ctx.fillStyle='#231d20';ctx.font='18px sans-serif';ctx.fillText(entries(block.week,day).map(r=>r.teacher).join(' · '),x+12,y+26,col-24);});y+=40;
+   cell(0,y,left,46,'#e7e4e7');ctx.fillStyle='#231d20';ctx.font='bold 18px sans-serif';centered('교육일',0,y,left,46);
+   days.forEach((day,i)=>{const date=addDays(block.week,(day+6)%7),x=left+i*col;cell(x,y,col,46,'#e7e4e7');ctx.fillStyle='#231d20';ctx.font='bold 18px sans-serif';centered(date.startsWith(month)?`${Number(date.slice(8))}일 (${weekdays[day]})`:'',x,y,col,46);});y+=46;
+   cell(0,y,left,block.height,'#faf9fa');ctx.fillStyle='#231d20';ctx.font='bold 18px sans-serif';centered('트레이닝 내용',0,y,left,block.height);
+   days.forEach((day,i)=>{const x=left+i*col,lines=block.cells[i],lineHeight=26,firstY=y+block.height/2-(lines.length-1)*lineHeight/2;cell(x,y,col,block.height,'#fff');ctx.fillStyle='#231d20';ctx.font='18px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';lines.forEach((line,index)=>ctx.fillText(line,x+col/2,firstY+index*lineHeight,col-24));});y+=block.height;
+   cell(0,y,left,40,'#faf9fa');ctx.fillStyle='#231d20';ctx.font='bold 18px sans-serif';centered('트레이너',0,y,left,40);
+   days.forEach((day,i)=>{const x=left+i*col;cell(x,y,col,40,'#fff');ctx.fillStyle='#231d20';ctx.font='18px sans-serif';centered(entries(block.week,day).map(r=>r.teacher).join(' · '),x,y,col,40);});y+=40;
   }
-  if(notice){y+=25;ctx.fillStyle='#231d20';ctx.font='bold 20px sans-serif';ctx.fillText('안내',40,y);ctx.font='18px sans-serif';noticeLines.forEach((line,i)=>ctx.fillText(line,40,y+28+i*27,width-80));}
+  if(notice){y+=25;ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle='#231d20';ctx.font='bold 20px sans-serif';ctx.fillText('안내',40,y);ctx.font='18px sans-serif';noticeLines.forEach((line,i)=>ctx.fillText(line,40,y+28+i*27,width-80));}
   canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`${month}-${name}-커리큘럼.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
  }
  function print(){
