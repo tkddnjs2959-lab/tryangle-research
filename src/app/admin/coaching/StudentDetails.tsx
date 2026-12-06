@@ -15,6 +15,7 @@ const fieldStyle = { display:'grid', gap:5, fontSize:12, fontWeight:700, color:'
 type Consultation = { id: string; consultation_date: string; consultation_time: string | null; status: string; teacher: string | null; note: string | null; follow_up_date: string | null; next_action: string | null };
 export default function StudentDetails({ student, consultations = [], photoUrl = null }: { student: CoachingStudentRow; consultations?: Consultation[]; photoUrl?: string | null }) {
   const [open, setOpen] = useState(false);
+  const [section, setSection] = useState<'profile' | 'attendance'>('profile');
   const [error, setError] = useState('');
   const status = ({ active: { label: '수강생', color: '#197047', background: '#e6f7ed' }, waitlist: { label: '대기생', color: '#9a3a76', background: '#fdeaf4' }, unregistered: { label: '미등록', color: '#815b15', background: '#fff4d8' }, prospective: { label: '미등록', color: '#815b15', background: '#fff4d8' }, leave: { label: '휴학생', color: '#315eaa', background: '#eaf2ff' }, withdrawn: { label: '퇴원생', color: '#66616b', background: '#f0eef2' }, done: { label: '퇴원생', color: '#66616b', background: '#f0eef2' }, archived: { label: '퇴원생', color: '#66616b', background: '#f0eef2' } } as Record<string, { label: string; color: string; background: string }>)[student.status] ?? { label: '미등록', color: '#815b15', background: '#fff4d8' };
   return <>
@@ -29,6 +30,8 @@ export default function StudentDetails({ student, consultations = [], photoUrl =
           <div><h2 style={{ margin:0, fontSize:22 }}>{student.name} 학생 정보</h2><small style={{ color:'#765d6c' }}>기본 정보, 수강 조건, 상담 기록을 한곳에서 확인합니다.</small></div>
           <button type="button" className={styles.btn} onClick={() => setOpen(false)}>닫기</button>
         </div>
+        <nav aria-label="학생 상세 구분" style={{display:'flex',gap:8,marginBottom:18}}><button type="button" className={section==='profile'?styles.btn:styles.ghost} onClick={()=>setSection('profile')}>개인정보</button><button type="button" className={section==='attendance'?styles.btn:styles.ghost} onClick={()=>setSection('attendance')}>출결·결제</button></nav>
+        {section==='profile' && <>
         {photoUrl && <img src={photoUrl} alt={`${student.name} 학생 사진`} style={{display:'block',width:'min(100%,420px)',maxHeight:520,objectFit:'contain',margin:'0 auto 20px',borderRadius:12}} />}
         <StudentPhotoManager studentId={student.id} photoUrl={photoUrl} hasPhoto={Boolean(student.photoPath)} />
         <form action={async form => { try { await saveStudentPreferences(form); setError(''); setOpen(false); } catch (err) { setError(err instanceof Error ? err.message : '저장하지 못했습니다.'); } }} style={{ display:'grid', gap:14 }}>
@@ -54,7 +57,6 @@ export default function StudentDetails({ student, consultations = [], photoUrl =
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <div style={{ display:'flex', justifyContent:'flex-end' }}><button className={styles.btn} type="submit">변경 저장</button></div>
         </form>
-        <StudentLessonHistory studentId={student.id} />
         <section style={{ marginTop:20, borderTop:'1px solid #f0e3eb', paddingTop:14 }}>
           <h3 style={{ margin:'0 0 10px' }}>상담 기록</h3>
           <form action={async form => { try { await saveConsultation(form); setError(''); } catch (err) { setError(err instanceof Error ? err.message : '상담을 저장하지 못했습니다.'); } }} style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))', gap:8 }}>
@@ -84,6 +86,8 @@ export default function StudentDetails({ student, consultations = [], photoUrl =
             </div>)}
           </div>
         </section>
+        </>}
+        {section==='attendance' && <StudentLessonHistory studentId={student.id} lessonPlan={student.lessonPlan} />}
       </section>
     </div>}
   </>;
