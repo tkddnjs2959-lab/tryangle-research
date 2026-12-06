@@ -19,7 +19,7 @@ const LOCK_MS = 15 * 60 * 1000; // 초과 시 잠기는 시간
 export async function clientIp(): Promise<string> {
   const h = await headers();
   // Vercel 은 x-forwarded-for 맨 앞에 실제 클라이언트 IP 를 넣는다.
-  const forwarded = h.get('x-forwarded-for');
+  const forwarded = h.get('x-vercel-forwarded-for') || h.get('x-forwarded-for');
   const ip = forwarded?.split(',')[0]?.trim() || h.get('x-real-ip')?.trim();
   return ip || 'unknown';
 }
@@ -55,29 +55,9 @@ export async function lockedSeconds(ip: string): Promise<number | null> {
 
 /** 비밀번호가 틀렸을 때. 잠기게 됐으면 남은 초를 준다. */
 export async function recordFailure(ip: string): Promise<number | null> {
-  const row = await load(ip);
-  const now = Date.now();
-
-  // 창이 지났으면 처음부터 다시 센다.
-  const windowExpired = row ? now - new Date(row.window_start).getTime() > WINDOW_MS : true;
-  const fails = row && !windowExpired ? row.fails + 1 : 1;
-  const shouldLock = fails >= MAX_FAILS;
-
-  const { error } = await db()
-    .from('admin_login_attempts')
-    .upsert(
-      {
-        ip,
-        fails,
-        window_start: row && !windowExpired ? row.window_start : new Date(now).toISOString(),
-        locked_until: shouldLock ? new Date(now + LOCK_MS).toISOString() : null,
-        updated_at: new Date(now).toISOString(),
-      },
-      { onConflict: 'ip' }
-    );
+  const { data, error } = await db().rpc('record_login_failure', {client_ip:ip});
   if (error) throw new Error('로그인 실패 기록을 저장할 수 없습니다.');
-
-  return shouldLock ? Math.ceil(LOCK_MS / 1000) : null;
+  return data;
 }
 
 export async function clearFailures(ip: string): Promise<void> {

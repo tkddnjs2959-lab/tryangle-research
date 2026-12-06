@@ -1,9 +1,10 @@
 import { db } from '@/lib/supabase';
+import Link from 'next/link';
 import { recordTuition } from './tuition-actions';
 import styles from '../../admin.module.css';
 
 const plans: Record<string,string> = {one_lead:'1:1 대표',one_team:'1:1 소속',pair_once:'2:1 주 1회',pair_twice:'2:1 주 2회'};
-type Student = { id:string; name:string; lesson_plan:string|null; homeroom_teacher:string|null; monthly_tuition:number|null };
+type Student = { id:string; name:string; status:string; lesson_plan:string|null; homeroom_teacher:string|null; monthly_tuition:number|null };
 type Registration = { student_id:string; service_month:string; paid_date:string|null; lesson_plan:string|null; teacher:string|null; tuition:number|null };
 type Session = { student_id:string; lesson_date:string; teacher_name:string; tuition_amount:number|null; tuition_session_count:number|null };
 
@@ -12,7 +13,7 @@ export default async function MonthlyManagement({month, section, query='', statu
   const end = new Date(Date.UTC(year+1,0,1)).toISOString().slice(0,10);
   const from = new Date(Date.UTC(year-1,11,1)).toISOString().slice(0,10);
   const [studentsResult, registrationsResult, sessionsResult] = await Promise.all([
-    db().from('coaching_students').select('id,name,lesson_plan,homeroom_teacher,monthly_tuition').order('name').limit(10000),
+    db().from('coaching_students').select('id,name,status,lesson_plan,homeroom_teacher,monthly_tuition').order('name').limit(10000),
     db().from('coaching_monthly_registrations').select('student_id,service_month,paid_date,lesson_plan,teacher,tuition').lt('service_month',end).limit(10000),
     db().from('lesson_sessions').select('student_id,lesson_date,teacher_name,tuition_amount,tuition_session_count').gte('lesson_date',from).lt('lesson_date',end).limit(10000),
   ]);
@@ -24,7 +25,7 @@ export default async function MonthlyManagement({month, section, query='', statu
   const registration = (id:string, m:string) => registrations.find(r => r.student_id === id && r.service_month.slice(0,7) === m);
   const activeIds = new Set(monthSessions.map(s => s.student_id));
   const monthRegs = registrations.filter(r => r.service_month.startsWith(month));
-  const rows = students.filter(s => activeIds.has(s.id) || monthRegs.some(r => r.student_id === s.id)).map(student => {
+  const rows = students.filter(s => (section !== 'receipts' || ['pair_once','pair_twice'].includes(s.lesson_plan??'')) && ((section==='receipts' && s.status==='active') || activeIds.has(s.id) || monthRegs.some(r => r.student_id === s.id))).map(student => {
     const reg=registration(student.id,month);
     const count=monthSessions.filter(x => x.student_id === student.id).length;
     const tuition=reg?.tuition ?? student.monthly_tuition;
@@ -74,7 +75,8 @@ export default async function MonthlyManagement({month, section, query='', statu
   const max = Math.max(...totals.map(total => total.confirmed + total.estimated),1);
   
   if (section === 'receipts') return <section className={styles.block}>
-    <h2 className={styles.blockTitle}>월 수납 관리</h2>
+    <h2 className={styles.blockTitle}>2:1 월별 수납 관리</h2>
+    <p>2:1은 월별 정액입니다. 수업·출결 횟수와 관계없이 월 수강료를 청구합니다. <Link href="/learning?tab=billing">1:1 4회 수강권·결제 예정 보기</Link></p>
     <p className={styles.blockHint}>미납이 큰 학생부터 표시합니다. 납부일을 저장하면 해당 월 전액 수납으로 기록됩니다.</p>
     <div className={styles.metrics}>
       <div>청구 합계<strong>{billing.toLocaleString('ko-KR')}원</strong></div>

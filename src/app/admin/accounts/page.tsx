@@ -16,7 +16,7 @@ export default async function AccountsPage() {
   if (!identity) redirect('/admin/login');
   if (!['owner', 'admin'].includes(identity.role)) redirect('/admin');
   const result = await db().from('trainer_accounts')
-    .select('id,login_id,display_name,teacher_name,age,phone,address,email,registered_on,memo,active,created_at')
+    .select('id,login_id,display_name,teacher_name,age,phone,address,email,registered_on,memo,active,created_at,locked_at,failed_logins')
     .order('registered_on', { ascending: false }).order('created_at', { ascending: false });
   if (result.error) throw new Error('선생님 정보를 조회하지 못했습니다.');
   const accounts = result.data ?? [];
@@ -51,6 +51,7 @@ export default async function AccountsPage() {
       <p>관리자는 모든 선생님의 정보를 수정하고 비밀번호를 재설정할 수 있습니다. 비활성화하거나 비밀번호를 변경하면 기존 로그인이 종료됩니다.</p>
       {accounts.length === 0 && <p>등록된 선생님이 없습니다.</p>}
       {accounts.map(a => <details key={a.id} style={{ border: '1px solid #eadde5', borderRadius: 10, padding: 14, marginTop: 10 }}>
+        {a.locked_at && <p role="alert">로그인 5회 실패로 잠겼습니다. 새 비밀번호를 설정하고 저장하면 잠금이 해제됩니다.</p>}
         <summary style={{ cursor: 'pointer', fontWeight: 700 }}>{a.display_name} · {a.active ? '로그인 활성' : '로그인 비활성'} <small style={{ marginLeft: 8, fontWeight: 400 }}>{a.phone || a.email || ''}</small></summary>
         <form action={saveTrainerAccount} style={{ display: 'grid', gap: 14, paddingTop: 16 }}>
           <input type="hidden" name="id" value={a.id} />

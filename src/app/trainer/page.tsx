@@ -30,6 +30,7 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   const selected=owned.find(s=>s.id===params.student);
   const dates=[...new Set(sessions.map(s=>s.lesson_date))];
   return <main className={styles.page}>
+    <Link className={styles.btn} href="/learning">월간 커리큘럼·출결 작성</Link>
     <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>{me.displayName} · 트레이너</h1></div><form action={trainerLogout}><button className={styles.btn}>로그아웃</button></form></header>
     <nav className={styles.tabs}>{[['schedule','시간표'],['students','내 학생'],['receipts','내 수납'],['profile','개인정보 변경']].map(([key,label])=><Link className={`${styles.tab} ${tab===key?styles.tabOn:''}`} key={key} href={`/trainer?tab=${key}&month=${month}`}>{label}</Link>)}</nav>
     {(tab==='schedule'||tab==='receipts')&&<form><input type="hidden" name="tab" value={tab}/><label>조회 월 <input type="month" name="month" defaultValue={month}/></label><button className={styles.btn}>조회</button></form>}
@@ -53,7 +54,7 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
       </article>}
     </section>}
     {tab==='receipts'&&<section className={styles.block}><h2>{month} 담당 학생 수납</h2><p>담당 학생의 납부 여부만 확인합니다. 일자를 저장하면 수납 완료로 표시되고 변경 이력이 남습니다.</p><div style={{overflowX:'auto'}}><table className={styles.table}><thead><tr><th>학생</th><th>배정 타임</th><th>상태</th><th>납부일</th></tr></thead><tbody>
-      {owned.filter(s=>sessions.some(x=>x.student_id===s.id)||registrations.has(s.id)).sort((a,b)=>Number(Boolean(registrations.get(a.id)))-Number(Boolean(registrations.get(b.id)))||a.name.localeCompare(b.name,'ko')).map(s=><tr key={s.id}>
+      {owned.filter(s=>['pair_once','pair_twice'].includes(s.lesson_plan)).sort((a,b)=>Number(Boolean(registrations.get(a.id)))-Number(Boolean(registrations.get(b.id)))||a.name.localeCompare(b.name,'ko')).map(s=><tr key={s.id}>
         <td>{s.name}</td><td>{sessions.filter(x=>x.student_id===s.id).length}</td><td>{registrations.get(s.id)?'납부 완료':'미납'}</td>
         <td><form action={trainerRecordTuition}><input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={month}/><input type="date" name="paidDate" defaultValue={registrations.get(s.id)??''}/><button className={styles.btn}>저장</button></form></td>
       </tr>)}</tbody></table></div></section>}
