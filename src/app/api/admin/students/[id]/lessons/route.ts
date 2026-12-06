@@ -13,5 +13,5 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
  const attendance=ids.length?await db().from('lesson_attendance').select('session_id,status,deduct,reason').in('session_id',ids):{data:[],error:null};
  if(attendance.error)return NextResponse.json({error:'출결 조회 실패'},{status:500});
  const byId=new Map((attendance.data??[]).map(a=>[a.session_id,a]));
- return NextResponse.json({lessons:(sessions.data??[]).map(s=>{const a=byId.get(s.id);return {id:s.id,date:s.lesson_date,time:s.start_time.slice(0,5),teacher:s.teacher_name,status:a?labels[a.status]??a.status:'미기록',deduct:a?.deduct??null,reason:a?.reason??''};})},{headers:{'Cache-Control':'private, no-store'}});
+ return NextResponse.json({lessons:(sessions.data??[]).map((s,index)=>{const a=byId.get(s.id);return {id:s.id,date:s.lesson_date,time:s.start_time.slice(0,5),teacher:s.teacher_name,sequence:(sessions.data??[]).length-index,status:a?labels[a.status]??a.status:'미기록',reason:a?.reason??''};})},{headers:{'Cache-Control':'private, no-store'}});
 }

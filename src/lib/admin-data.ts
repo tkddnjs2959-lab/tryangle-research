@@ -666,6 +666,8 @@ export type CoachingStudentRow = {
   contact: string | null;
   residence: string | null;
   school: string | null;
+  university: string | null;
+  actingLevel: string | null;
   note: string | null;
   status: string;
   createdAt: string;
@@ -688,6 +690,7 @@ export type CoachingStudentRow = {
 
 export type CoachingStudentFilters = {
   gender?: Gender;
+  status?: 'active' | 'waitlist' | 'unregistered' | 'leave' | 'withdrawn';
   age?: 'under20' | '20s' | '30s' | '40plus' | 'unknown';
   page?: number;
   query?: string;
@@ -716,6 +719,8 @@ type CoachingStudentDbRow = {
   contact: string | null;
   residence: string | null;
   school: string | null;
+  university: string | null;
+  level: string | null;
   note: string | null;
   status: string;
   created_at: string;
@@ -741,10 +746,11 @@ export async function listCoachingStudents(
   const client = db();
   let query = client
     .from('coaching_students')
-    .select('id, name, birth_year, gender, contact, residence, school, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, monthly_tuition, first_start_date, photo_path', { count: 'exact' })
+    .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, monthly_tuition, first_start_date, photo_path', { count: 'exact' })
     ;
 
   if (filters.gender) query = query.eq('gender', filters.gender);
+  if (filters.status) query = query.eq('status', filters.status);
   if (filters.query) query = query.ilike('name', `%${filters.query}%`);
   const currentYear = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(new Date()));
   const year = currentYear;
@@ -773,7 +779,7 @@ export async function listCoachingStudents(
         .order('name', { ascending: true }).order('id', { ascending: true })
         .range(0, end),
       client.from('coaching_students')
-        .select('id, name, birth_year, gender, contact, residence, school, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, monthly_tuition, first_start_date, photo_path')
+        .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, monthly_tuition, first_start_date, photo_path')
         .neq('status', 'archived').is('birth_year', null)
         .ilike('name', `%${filters.query ?? ''}%`)
         .order('name', { ascending: true }).order('id', { ascending: true })
@@ -784,6 +790,7 @@ export async function listCoachingStudents(
     }
     const legacyMatches = ((missingBirthYears.data ?? []) as CoachingStudentDbRow[]).filter((row) => {
       if (filters.gender && row.gender !== filters.gender) return false;
+      if (filters.status && row.status !== filters.status) return false;
       const birth = inferredBirthYear(row.name, null, currentYear);
       if (!birth) return false;
       const age = year - birth;
@@ -800,10 +807,11 @@ export async function listCoachingStudents(
     data = allMatches.slice(start, start + pageSize);
   } else {
     let batchQuery = client.from('coaching_students')
-      .select('id, name, birth_year, gender, contact, residence, school, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, monthly_tuition, first_start_date, photo_path')
+      .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, monthly_tuition, first_start_date, photo_path')
       .neq('status', 'archived')
       .is('birth_year', null);
     if (filters.gender) batchQuery = batchQuery.eq('gender', filters.gender);
+    if (filters.status) batchQuery = batchQuery.eq('status', filters.status);
     if (filters.query) batchQuery = batchQuery.ilike('name', `%${filters.query}%`);
     const result = await batchQuery.order('name', { ascending: true }).order('id', { ascending: true }).limit(5000);
     if (result.error) throw new Error(result.error.message);
@@ -833,6 +841,8 @@ export async function listCoachingStudents(
       contact: r.contact,
       residence: r.residence,
       school: r.school,
+      university: r.university,
+      actingLevel: r.level,
       note: r.note,
       status: r.status,
       monthlyTuition: r.monthly_tuition,
@@ -923,6 +933,8 @@ export async function createCoachingStudent(input: {
   gender: Gender;
   contact: string | null;
   residence: string | null;
+  university?: string | null;
+  actingLevel?: string | null;
   monthlyTuition?: number | null;
   status?: string;
   lessonPlan?: string | null;
@@ -939,6 +951,8 @@ export async function createCoachingStudent(input: {
     gender: input.gender,
     contact: input.contact,
     residence: input.residence,
+    university: input.university ?? null,
+    level: input.actingLevel ?? null,
     monthly_tuition: input.monthlyTuition ?? null,
     status: input.status ?? 'active',
     lesson_plan: input.lessonPlan ?? null,

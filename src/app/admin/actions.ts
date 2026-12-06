@@ -354,7 +354,10 @@ export async function addCoachingStudent(_prev: string | null, form: FormData): 
   if (lessonPlan && !['one_lead','one_team','pair_once','pair_twice'].includes(lessonPlan)) return '수강 상품을 확인해 주세요.';
   if (homeroomTeacher && !['이주아 T','김유리 T'].includes(homeroomTeacher)) return '담임 선생님을 확인해 주세요.';
   if (assistantTeacher && !['이주아 T','김유리 T'].includes(assistantTeacher)) return '부담임 선생님을 확인해 주세요.';
-  if (lessonPlan === 'pair_twice' && (!homeroomTeacher || !assistantTeacher || homeroomTeacher === assistantTeacher)) return '주 2회 수업은 서로 다른 담임과 부담임을 선택해 주세요.';
+  if (assistantTeacher && homeroomTeacher === assistantTeacher) return '담임과 부담임은 서로 다른 선생님을 선택해 주세요.';
+  const university = String(form.get('university') ?? '').trim();
+  const actingLevel = String(form.get('actingLevel') ?? '').trim();
+  if (university.length > 120 || (actingLevel && !['상','중상','중','중하','하'].includes(actingLevel))) return '대학교와 연기 레벨을 확인해 주세요.';
   const tuitionRaw = String(form.get('monthlyTuition') ?? '').trim();
   const monthlyTuition = tuitionRaw ? Number(tuitionRaw.replaceAll(',', '')) : null;
   if (monthlyTuition !== null && (!Number.isSafeInteger(monthlyTuition) || monthlyTuition < 0 || monthlyTuition > 100000000)) return '수강 금액을 확인해 주세요.';
@@ -387,6 +390,7 @@ export async function addCoachingStudent(_prev: string | null, form: FormData): 
     await createCoachingStudent({
       id: studentId, photoPath, name, birthYear, gender, contact, residence: residence || null,
       lessonPlan, homeroomTeacher, assistantTeacher, monthlyTuition, status, firstStartDate: firstStartDate || null,
+      university: university || null, actingLevel: actingLevel || null,
     });
   } catch {
     if (photoPath) {

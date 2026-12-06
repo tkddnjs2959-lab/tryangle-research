@@ -30,6 +30,8 @@ export default function AddCoachingStudentForm() {
         <input className={styles.input} name="birthYear" placeholder="출생년도" inputMode="numeric" />
         <input className={styles.input} name="contact" placeholder="연락처 (선택)" />
         <input className={styles.input} name="residence" placeholder="사는 곳 (예: 서울 성동구)" maxLength={120} />
+        <input className={styles.input} name="university" placeholder="대학교 (선택)" maxLength={120} />
+        <select className={styles.input} name="actingLevel" defaultValue=""><option value="">연기 레벨 미설정</option>{['상','중상','중','중하','하'].map(level=><option key={level} value={level}>{level}</option>)}</select>
         <select className={styles.input} name="gender" defaultValue="female">
           <option value="female">여</option>
           <option value="male">남</option>

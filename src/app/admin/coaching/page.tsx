@@ -12,18 +12,19 @@ import AddCoachingStudentForm from './AddCoachingStudentForm';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: '1:1 매체연기 코칭 · 어드민', robots: { index: false, follow: false } };
 
-export default async function CoachingAdminPage({ searchParams }: { searchParams: Promise<{ gender?: string; age?: string; page?: string; q?: string }> }) {
+export default async function CoachingAdminPage({ searchParams }: { searchParams: Promise<{ gender?: string; age?: string; status?: string; page?: string; q?: string }> }) {
   if (!(await isLoggedIn())) redirect('/admin/login');
 
   const params = await searchParams;
   const gender = params.gender === 'female' || params.gender === 'male' ? params.gender : undefined;
+  const status = ['active','waitlist','unregistered','leave','withdrawn'].includes(params.status ?? '') ? params.status as 'active'|'waitlist'|'unregistered'|'leave'|'withdrawn' : undefined;
   const age = ['under20', '20s', '30s', '40plus', 'unknown'].includes(params.age ?? '')
     ? params.age as 'under20' | '20s' | '30s' | '40plus' | 'unknown'
     : undefined;
   const query = (params.q ?? '').trim().slice(0, 80);
   const requestedPage = Number(params.page);
   const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-  const result = await listCoachingStudents({ gender, age, page, query });
+  const result = await listCoachingStudents({ gender, age, status, page, query });
   const active = result.students;
   const ids = active.map(student => student.id);
   const photoPaths = active.map(student => student.photoPath).filter((path): path is string => Boolean(path));
@@ -62,6 +63,7 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
 
       <AddCoachingStudentForm />
       <form action="/admin/coaching" className={styles.studentFilters}>
+        <label>구분 <select name="status" defaultValue={status ?? 'all'}><option value="all">전체</option><option value="active">수강생</option><option value="waitlist">대기생</option><option value="unregistered">미등록</option><option value="leave">휴학생</option><option value="withdrawn">퇴원생</option></select></label>
         <label>성별 <select name="gender" defaultValue={gender ?? 'all'}><option value="all">전체</option><option value="female">여성</option><option value="male">남성</option></select></label>
         <label>나이 <select name="age" defaultValue={age ?? 'all'}><option value="all">전체</option><option value="under20">20세 미만</option><option value="20s">20대</option><option value="30s">30대</option><option value="40plus">40세 이상</option><option value="unknown">나이 미상</option></select></label>
         <label>학생 검색 <input className={styles.input} type="search" name="q" placeholder="이름 검색" defaultValue={query} /></label>
@@ -82,6 +84,8 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
                   {[s.birthYear && `${s.birthYear}년생`, s.gender === 'female' ? '여' : '남', s.contact]
                     .concat(s.residence ? [`사는 곳 ${s.residence}`] : [])
                     .concat(s.school ? [s.school] : [])
+                    .concat(s.university ? [s.university] : [])
+                    .concat(s.actingLevel ? [`연기 ${s.actingLevel}`] : [])
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -97,9 +101,9 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
         </ul>
       )}
       {pageCount > 1 && <nav className={styles.tabs} aria-label="학생 목록 페이지">
-        {page > 1 && <Link className={styles.tab} href={{ pathname: '/admin/coaching', query: { gender, age, q: query, page: page - 1 } }}>이전</Link>}
+        {page > 1 && <Link className={styles.tab} href={{ pathname: '/admin/coaching', query: { gender, age, status, q: query, page: page - 1 } }}>이전</Link>}
         <span aria-current="page" className={`${styles.tab} ${styles.tabOn}`}>{page} / {pageCount}</span>
-        {page < pageCount && <Link className={styles.tab} href={{ pathname: '/admin/coaching', query: { gender, age, q: query, page: page + 1 } }}>다음</Link>}
+        {page < pageCount && <Link className={styles.tab} href={{ pathname: '/admin/coaching', query: { gender, age, status, q: query, page: page + 1 } }}>다음</Link>}
       </nav>}
     </main>
   );

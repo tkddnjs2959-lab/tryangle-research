@@ -8,10 +8,10 @@ import { saveAttendance } from '@/app/learning/actions';
 export async function trainerLogin(form: FormData) {
   const id=String(form.get('loginId')??'').trim().toLowerCase();
   const password=String(form.get('password')??'');
-  if (!/^[a-z0-9._-]{4,40}$/.test(id) || password.length>128 || !(await signInTrainer(id,password))) redirect('/trainer/login?error=1');
+  if (!/^[a-z0-9._-]{4,40}$/.test(id) || password.length>128 || !(await signInTrainer(id,password))) redirect('/admin/login?trainer_error=1');
   redirect('/trainer');
 }
-export async function trainerLogout() { await signOutTrainer(); redirect('/trainer/login'); }
+export async function trainerLogout() { await signOutTrainer(); redirect('/admin/login'); }
 export async function saveTrainerScheduleAttendance(form: FormData) {
   const identity=await trainerIdentity();
   if(!identity)throw new Error('다시 로그인해 주세요.');
