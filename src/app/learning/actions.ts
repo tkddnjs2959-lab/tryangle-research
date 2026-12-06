@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/supabase';
 import { requireLearning, requireLesson, validDate, uuid, koreanToday } from '@/lib/learning';
 const value=(f:FormData,k:string,max=2000)=>{const s=String(f.get(k)??'').trim();if(s.length>max)throw new Error('입력 길이를 확인해 주세요.');return s;};
-const refresh=()=>{revalidatePath('/learning');revalidatePath('/admin/operations/receipts');};
+const refresh=()=>{revalidatePath('/learning');revalidatePath('/trainer');revalidatePath('/admin/operations/receipts');};
 export async function saveClass(f:FormData){
  const me=await requireLearning();if(!me.admin)throw new Error('관리자만 반을 배정할 수 있습니다.');
  const id=value(f,'id',36),name=value(f,'name',80),month=value(f,'month',7),ids=[...new Set(f.getAll('students').map(String))];

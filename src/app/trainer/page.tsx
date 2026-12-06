@@ -6,6 +6,7 @@ import { trainerLogout, trainerRecordTuition, trainerChangePassword } from './ac
 import styles from '../admin/admin.module.css';
 import TrainerSchedule from './TrainerSchedule';
 import TrainerStudentPhotoManager from './TrainerStudentPhotoManager';
+import TrainerCurriculum from './TrainerCurriculum';
 export const dynamic='force-dynamic';
 export const metadata={title:'내 수업·학생 · JAUT 매체연기',robots:{index:false,follow:false}};
 const plans:Record<string,string>={one_lead:'1:1 대표',one_team:'1:1 소속',pair_once:'2:1 주 1회',pair_twice:'2:1 주 2회'};
@@ -18,7 +19,7 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   const trainerName=baseName?`${baseName} · 트레이너`:'트레이너';
   const params=await searchParams;
   const month=/^20\d{2}-(0[1-9]|1[0-2])$/.test(params.month??'')?params.month!:today().slice(0,7);
-  const tab=['schedule','students','receipts','profile'].includes(params.tab??'')?params.tab!:'schedule';
+  const tab=['schedule','curriculum','students','receipts','profile'].includes(params.tab??'')?params.tab!:'schedule';
   const first=month+'-01';
   const next=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
   const scheduleStart=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1,-6)).toISOString().slice(0,10);
@@ -51,10 +52,11 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   const photos=new Map((photoLinks?.data??[]).map(item=>[item.path,item.signedUrl]));
   return <main className={styles.page}>
     <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>{trainerName}</h1></div><form action={trainerLogout}><button className={styles.btn}>로그아웃</button></form></header>
-    <nav className={styles.tabs}><Link className={`${styles.tab} ${tab==='schedule'?styles.tabOn:''}`} href={`/trainer?tab=schedule&month=${month}`}>시간표</Link><Link className={styles.tab} href={`/learning?tab=plans&month=${month}`}>월간 커리큘럼</Link>{[['students','내 학생'],['receipts','내 수납'],['profile','개인정보 변경']].map(([key,label])=><Link className={`${styles.tab} ${tab===key?styles.tabOn:''}`} key={key} href={`/trainer?tab=${key}&month=${month}`}>{label}</Link>)}</nav>
-    {(tab==='schedule'||tab==='receipts')&&<form><input type="hidden" name="tab" value={tab}/><label>조회 월 <input type="month" name="month" defaultValue={month}/></label><button className={styles.btn}>조회</button></form>}
+    <nav className={styles.tabs}><Link className={`${styles.tab} ${tab==='schedule'?styles.tabOn:''}`} href={`/trainer?tab=schedule&month=${month}`}>시간표</Link><Link className={`${styles.tab} ${tab==='curriculum'?styles.tabOn:''}`} href={`/trainer?tab=curriculum&month=${month}`}>월간 커리큘럼</Link>{[['students','내 학생'],['receipts','내 수납'],['profile','개인정보 변경']].map(([key,label])=><Link className={`${styles.tab} ${tab===key?styles.tabOn:''}`} key={key} href={`/trainer?tab=${key}&month=${month}`}>{label}</Link>)}</nav>
+    {(tab==='schedule'||tab==='curriculum'||tab==='receipts')&&<form><input type="hidden" name="tab" value={tab}/><label>조회 월 <input type="month" name="month" defaultValue={month}/></label><button className={styles.btn}>조회</button></form>}
     {tab==='profile'&&<section className={styles.block}><h2>개인정보 변경</h2><p>로그인한 계정의 비밀번호를 변경합니다.</p><form action={trainerChangePassword} style={{display:'grid',gap:12,maxWidth:420}}><label>현재 비밀번호<input className={styles.input} name="currentPassword" type="password" autoComplete="current-password" required/></label><label>새 비밀번호<input className={styles.input} name="newPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label><label>새 비밀번호 확인<input className={styles.input} name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label><button className={styles.btn}>비밀번호 변경</button></form></section>}
     {tab==='schedule'&&<TrainerSchedule month={month} sessions={sessions.map(s=>({...s,coaching_students:s.coaching_students as unknown as {name:string;lesson_plan:string|null}|null}))} ownedIds={[...ownedIds]} teacherName={me.teacherName} attendance={attendance}/>}
+    {tab==='curriculum'&&<TrainerCurriculum month={month} teacherName={me.teacherName} sessions={sessions.map(s=>({...s,coaching_students:s.coaching_students as unknown as {name:string}|null}))}/>}
     {tab==='students'&&<section className={styles.block}><h2>담당 학생 {owned.length}명</h2><ul className={styles.respList}>{owned.map(s=><li key={s.id} className={styles.resp}><div className={styles.respHead}>{s.photo_path&&photos.get(s.photo_path)&&<img className={styles.studentPhotoThumb} src={photos.get(s.photo_path)??''} alt=""/>}<Link className={styles.btn} href={`/trainer?tab=students&student=${s.id}`}>{s.name}</Link><span className={styles.meta}>{s.birth_year?`${s.birth_year}년생 · `:''}{s.gender==='female'?'여':'남'} · {s.contact??'연락처 미입력'} · {s.residence??'거주지 미입력'}</span></div></li>)}</ul>
       {selected&&<article style={{marginTop:16,padding:16,border:'1px solid #eadde5',borderRadius:10}}>
         <h3>{selected.name} · {selected.status==='active'?'수강생':selected.status==='waitlist'?'대기생':selected.status}</h3>
