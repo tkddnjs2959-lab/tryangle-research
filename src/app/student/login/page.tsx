@@ -1,12 +1,18 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { studentIdentity } from '@/lib/student-auth';
+import { studentLogin } from '../actions';
 import styles from '../../admin/admin.module.css';
 
-export const metadata={title:'학생·원생 로그인 준비 중 · JAUT 매체연기',robots:{index:false,follow:false}};
-export default function StudentLoginPending(){
-  return <main className={styles.loginPage}><div className={styles.loginBox}>
-    <div className={styles.brand}>JAUT 매체연기</div>
-    <h1 className={styles.loginTitle}>학생·원생 로그인</h1>
-    <p className={styles.loginSubtitle}>학생·원생 계정은 준비 중입니다. 로그인 기능이 열리면 이 페이지에서 이용할 수 있습니다.</p>
-    <Link className={styles.btn} href="/login">로그인 선택으로 돌아가기</Link>
-  </div></main>;
+export const dynamic='force-dynamic';
+export const metadata={title:'학생 로그인 · JAUT 매체연기',robots:{index:false,follow:false}};
+export default async function StudentLogin({searchParams}:{searchParams:Promise<{error?:string;changed?:string}>}){
+ if(await studentIdentity())redirect('/student');
+ const params=await searchParams;
+ return <main className={styles.loginPage}><div style={{position:'absolute',top:20,right:20}}><Link className={styles.ghost} href="/admin/login">관리자·트레이너 로그인</Link></div><div className={styles.loginBox}>
+   <div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.loginTitle}>학생 로그인</h1>
+   {params.error&&<p role="alert" className={styles.error}>아이디와 비밀번호를 확인해 주세요. 계정이 잠겼다면 관리자에게 초기화를 요청해 주세요.</p>}
+   {params.changed&&<p role="status">비밀번호가 변경되었습니다. 다시 로그인해 주세요.</p>}
+   <form action={studentLogin} className={styles.passwordLoginForm}><label htmlFor="student-login-id">아이디</label><input id="student-login-id" name="loginId" autoComplete="username" required maxLength={40}/><label htmlFor="student-password">비밀번호</label><input id="student-password" name="password" type="password" autoComplete="current-password" required maxLength={128}/><button className={styles.btn}>로그인</button></form>
+ </div></main>;
 }

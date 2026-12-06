@@ -5,6 +5,8 @@ import { saveConsultation } from '../calendar/actions';
 import TuitionInput from './TuitionInput';
 import StudentPhotoManager from './StudentPhotoManager';
 import StudentLessonHistory from './StudentLessonHistory';
+import { manageStudentAccount } from './student-account-actions';
+import { suggestStudentLoginId } from '@/lib/student-login-id';
 import type { CoachingStudentRow } from '@/lib/admin-data';
 import styles from '../admin.module.css';
 
@@ -13,7 +15,8 @@ const consultationStatus: Record<string,string> = { planned:'예정', done:'완�
 const fieldStyle = { display:'grid', gap:5, fontSize:12, fontWeight:700, color:'#5b3b4d' } as const;
 
 type Consultation = { id: string; consultation_date: string; consultation_time: string | null; status: string; teacher: string | null; note: string | null; follow_up_date: string | null; next_action: string | null };
-export default function StudentDetails({ student, consultations = [], photoUrl = null }: { student: CoachingStudentRow; consultations?: Consultation[]; photoUrl?: string | null }) {
+type Account={login_id:string;active:boolean;must_change_password:boolean;locked_at:string|null;issued_at:string;last_login_at:string|null};
+export default function StudentDetails({ student, account, consultations = [], photoUrl = null }: { student: CoachingStudentRow; account:Account|null; consultations?: Consultation[]; photoUrl?: string | null }) {
   const [open, setOpen] = useState(false);
   const [section, setSection] = useState<'profile' | 'attendance'>('profile');
   const [error, setError] = useState('');
@@ -57,6 +60,13 @@ export default function StudentDetails({ student, consultations = [], photoUrl =
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <div style={{ display:'flex', justifyContent:'flex-end' }}><button className={styles.btn} type="submit">변경 저장</button></div>
         </form>
+        <section style={{marginTop:20,padding:16,border:'1px solid #eadde5',borderRadius:12}}><h3>학생 로그인 정보</h3>
+          <p>아이디: <strong>{account?.login_id??suggestStudentLoginId(student.name,student.contact??'')??'생성할 수 없음'}</strong> {account?account.active?'· 사용 중':'· 비활성':'· 미발급'}</p>
+          {account&&<p>발급일 {account.issued_at.slice(0,10)} · 마지막 로그인 {account.last_login_at?.slice(0,10)??'없음'} · {account.locked_at?'잠김':account.must_change_password?'첫 로그인 시 비밀번호 변경 필요':'비밀번호 설정 완료'}</p>}
+          <p>초기 비밀번호: 123412341234 · 첫 로그인과 초기화 후에는 변경이 필요합니다.</p>
+          <form action={async form=>{try{await manageStudentAccount(form);setError('');}catch(err){setError(err instanceof Error?err.message:'계정을 변경하지 못했습니다.');}}} style={{display:'flex',flexWrap:'wrap',gap:8}}><input type="hidden" name="studentId" value={student.id}/>{account?<><button className={styles.ghost} name="operation" value="reset">비밀번호 초기화</button><button className={styles.ghost} name="operation" value={account.active?'disable':'enable'}>{account.active?'계정 비활성':'계정 활성화'}</button></>:<><label style={fieldStyle}>발급 아이디 확인<input className={styles.input} name="loginId" defaultValue={suggestStudentLoginId(student.name,student.contact??'')??''} pattern="[a-z]{1,12}\.[a-z]{1,20}[0-9]{4}" required/></label><button className={styles.btn} name="operation" value="issue">학생 계정 발급</button></>}</form>
+          {error&&<p role="alert" className={styles.error}>{error}</p>}
+        </section>
         <section style={{ marginTop:20, borderTop:'1px solid #f0e3eb', paddingTop:14 }}>
           <h3 style={{ margin:'0 0 10px' }}>상담 기록</h3>
           <form action={async form => { try { await saveConsultation(form); setError(''); } catch (err) { setError(err instanceof Error ? err.message : '상담을 저장하지 못했습니다.'); } }} style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))', gap:8 }}>

@@ -44,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
             <button className={styles.btn}>트레이너 로그인</button>
           </form>
         </section>
-        <p style={{marginTop:24}}><Link href="/login">로그인 선택으로 돌아가기</Link></p>
+        <p style={{marginTop:24}}><Link href="/student/login">학생 로그인으로 돌아가기</Link></p>
       </div>
     </main>
   );

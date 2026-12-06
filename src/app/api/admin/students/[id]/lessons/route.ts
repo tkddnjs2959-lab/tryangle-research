@@ -13,6 +13,9 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
  const attendance=ids.length?await db().from('lesson_attendance').select('session_id,status,deduct,reason').in('session_id',ids):{data:[],error:null};
  if(attendance.error)return NextResponse.json({error:'출결 조회 실패'},{status:500});
  const byId=new Map((attendance.data??[]).map(a=>[a.session_id,a]));
+ const feedback=ids.length?await db().from('lesson_feedback').select('session_id,body,published').in('session_id',ids):{data:[],error:null};
+ if(feedback.error)return NextResponse.json({error:'피드백 조회 실패'},{status:500});
+ const feedbackById=new Map((feedback.data??[]).map(f=>[f.session_id,f]));
  const recorded=attendance.data??[];
  const attended=recorded.filter(a=>a.status==='present'||a.status==='late').length;
  const student=await db().from('coaching_students').select('lesson_plan').eq('id',id).single();
@@ -35,5 +38,5 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   const nextMonth=new Date(`${month}-01T00:00:00Z`);nextMonth.setUTCMonth(nextMonth.getUTCMonth()+1);
   payment={kind:'monthly',label:registration.data?.paid_date?'이번 달 납부 완료':'이번 달 납부 확인 필요',detail:registration.data?.paid_date?`납부일 ${registration.data.paid_date} · 다음 납부 대상 월 ${nextMonth.toISOString().slice(0,7)}`:`납부 대상 월 ${month}`};
  }
- return NextResponse.json({lessons:(sessions.data??[]).map((s,index)=>{const a=byId.get(s.id);return {id:s.id,date:s.lesson_date,time:s.start_time.slice(0,5),teacher:s.teacher_name,sequence:(sessions.data??[]).length-index,status:a?labels[a.status]??a.status:'미기록',reason:a?.reason??''};}),summary:{recorded:recorded.length,attended,rate:recorded.length?Math.round(attended/recorded.length*100):null,payment}},{headers:{'Cache-Control':'private, no-store'}});
+ return NextResponse.json({lessons:(sessions.data??[]).map((s,index)=>{const a=byId.get(s.id),f=feedbackById.get(s.id);return {id:s.id,date:s.lesson_date,time:s.start_time.slice(0,5),teacher:s.teacher_name,sequence:(sessions.data??[]).length-index,status:a?labels[a.status]??a.status:'미기록',reason:a?.reason??'',feedback:f?.body??'',published:f?.published??false};}),summary:{recorded:recorded.length,attended,rate:recorded.length?Math.round(attended/recorded.length*100):null,payment}},{headers:{'Cache-Control':'private, no-store'}});
 }
