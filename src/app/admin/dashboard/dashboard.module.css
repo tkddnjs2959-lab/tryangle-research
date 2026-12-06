@@ -1,0 +1,33 @@
+.heading { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; margin:4px 0 24px; }
+.heading h2 { margin:5px 0 4px; color:#211b20; font-size:clamp(25px,3vw,36px); letter-spacing:-.045em; }
+.heading p { margin:0; color:#71666a; font-size:14px; }
+.eyebrow { color:#ae3566; font-size:12px; font-weight:800; letter-spacing:.08em; }
+.monthForm { display:grid; gap:6px; color:#71666a; font-size:12px; font-weight:700; }
+.monthForm > div { display:flex; gap:8px; }
+.monthForm input { min-height:42px; padding:0 12px; border:1px solid #e6d9db; border-radius:10px; background:#fff; color:#211b20; font:inherit; }
+.monthForm button { min-height:42px; padding:0 18px; border:0; border-radius:10px; background:#211b20; color:#fff; font:inherit; font-weight:800; cursor:pointer; }
+.kpiGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.kpiCard { display:flex; flex-direction:column; min-width:0; min-height:190px; box-sizing:border-box; padding:24px 26px; border:1px solid #e9dfe1; border-radius:18px; background:#fff; box-shadow:0 9px 25px rgba(36,22,29,.035); }
+.kpiLabel { color:#5e5057; font-size:14px; font-weight:800; }
+.kpiValue { margin:13px 0 7px; color:#211b20; font-size:clamp(32px,4.2vw,52px); line-height:1.1; letter-spacing:-.06em; overflow-wrap:anywhere; }
+.kpiValue small { margin-left:3px; font-size:.52em; letter-spacing:-.03em; }
+.kpiMeta { color:#756970; font-size:13px; line-height:1.4; }
+.kpiCard a { align-self:flex-start; margin-top:auto; padding-top:20px; color:#a7295b; font-size:13px; font-weight:800; text-decoration:none; }
+.kpiCard a:hover { text-decoration:underline; }
+.primary { border-color:#211b20; background:#211b20; }
+.primary .kpiLabel,.primary .kpiMeta { color:#eadce2; }
+.primary .kpiValue { color:#fff; }
+.primary a { color:#ffb8d1; }
+.detailSection { margin-top:24px; padding:23px 26px 20px; border:1px solid #e9dfe1; border-radius:18px; background:#fff; }
+.detailHead { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; }
+.detailHead h3 { margin:4px 0 0; font-size:19px; letter-spacing:-.035em; }
+.detailHead a { color:#a7295b; font-size:13px; font-weight:800; text-decoration:none; }
+.detailGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-top:19px; }
+.detailGrid > div { display:grid; align-content:start; gap:6px; min-width:0; padding:16px; border-radius:12px; background:#faf6f7; }
+.detailGrid span { color:#71666a; font-size:12px; font-weight:700; }
+.detailGrid strong { color:#211b20; font-size:clamp(17px,2vw,24px); letter-spacing:-.045em; overflow-wrap:anywhere; }
+.detailGrid small { color:#71666a; font-size:11px; }
+.note { margin:16px 0 0; color:#81767b; font-size:12px; line-height:1.5; }
+@media (max-width:780px) { .detailGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:600px) { .heading { align-items:start; flex-direction:column; } .kpiGrid { grid-template-columns:1fr; gap:10px; } .kpiCard { min-height:160px; padding:21px; } .kpiValue { font-size:38px; } .detailSection { padding:20px; } .detailHead { align-items:start; flex-direction:column; } }
+

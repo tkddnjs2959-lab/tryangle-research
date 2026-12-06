@@ -4,6 +4,7 @@ import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
 import AdminTabs from '../AdminTabs';
 import styles from '../admin.module.css';
+import dashboard from './dashboard.module.css';
 
 export const dynamic='force-dynamic';
 export const metadata={title:'운영 현황 · 어드민',robots:{index:false,follow:false}};
@@ -45,15 +46,19 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
   const followups=workflows.filter(row=>row.next_contact_on&&row.next_contact_on<=today&&!['registered','closed'].includes(row.stage)).length;
   const previousReceived=registrations.filter(row=>row.paid_date?.startsWith(previousMonth)&&isPair(row)).reduce((sum,row)=>sum+Number(row.tuition??0),0)+packages.filter(row=>row.paid_on.startsWith(previousMonth)).reduce((sum,row)=>sum+Number(row.amount),0);
   const won=(amount:number)=>`${Math.round(amount).toLocaleString('ko-KR')}원`;
+  const received=receivedPair+receivedPrivate;
+  const delta=received-previousReceived;
+  const monthLabel=`${month.slice(0,4)}년 ${Number(month.slice(5))}월`;
   return <main className={styles.page}>
     <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>운영 현황</h1></div></header>
     <AdminTabs active="dashboard"/>
-    <form className={styles.toolbar}><label>조회 월 <input className={styles.input} type="month" name="month" defaultValue={month}/></label><button className={styles.btn}>조회</button></form>
-    <section className={styles.block}><h2 className={styles.blockTitle}>{month} 수납 현황</h2>
-      <div className={styles.metrics}><div>실제 입금 합계<strong>{won(receivedPair+receivedPrivate)}</strong><small>전월 대비 {won(receivedPair+receivedPrivate-previousReceived)}</small></div><div>2:1 월 수납<strong>{won(receivedPair)}</strong></div><div>1:1 4회 결제<strong>{won(receivedPrivate)}</strong></div><div>2:1 미수 · {unpaidPair.length}명<strong className={styles.danger}>{won(outstanding)}</strong></div></div>
-      <p>실제 입금은 기록된 납부일이 이달인 건만 계산합니다. 미수는 이달 2:1 청구액 중 납부 기록이 없는 금액입니다.</p><Link href={`/admin/operations/receipts?month=${month}`}>월 수납에서 관리 →</Link>
-    </section>
-    <section className={styles.block}><h2 className={styles.blockTitle}>오늘 처리할 일</h2><div className={styles.metrics}><div>1:1 잔여 1회 이하·초기 미등록<strong>{duePrivate}명</strong></div><div>상담 신규<strong>{newInquiries}건</strong></div><div>오늘까지 연락 예정<strong>{followups}건</strong></div></div><p><Link href={`/admin/operations/receipts?month=${month}&tab=one`}>1:1 결제 확인 →</Link> · <Link href="/admin/inquiries">상담 진행 확인 →</Link></p></section>
-    <section className={styles.block}><h2 className={styles.blockTitle}>수업 배정 기준 금액</h2><div className={styles.metrics}><div>이번 달 배정 금액<strong>{won(scheduledValue)}</strong></div><div>배정 수업<strong>{monthSessions.length}타임</strong></div></div><p>수업 배정 금액은 입금액과 다릅니다. 수업별 등록 금액을 기준 회차로 나눈 참고 지표입니다.</p><Link href={`/admin/operations/closing?month=${month}`}>월 마감 상세 →</Link></section>
+    <div className={dashboard.heading}><div><span className={dashboard.eyebrow}>운영 요약</span><h2>{monthLabel}</h2><p>가장 먼저 확인할 숫자만 모았습니다.</p></div><form className={dashboard.monthForm}><label htmlFor="dashboard-month">조회 월</label><div><input id="dashboard-month" type="month" name="month" defaultValue={month}/><button type="submit">조회</button></div></form></div>
+    <div className={dashboard.kpiGrid}>
+      <section className={`${dashboard.kpiCard} ${dashboard.primary}`}><span className={dashboard.kpiLabel}>이번 달 실제 입금</span><strong className={dashboard.kpiValue}>{won(received)}</strong><span className={dashboard.kpiMeta}>전월 대비 {delta>0?'+':''}{won(delta)}</span><Link href={`/admin/operations/receipts?month=${month}`}>월 수납 보기 <span aria-hidden="true">→</span></Link></section>
+      <section className={dashboard.kpiCard}><span className={dashboard.kpiLabel}>2:1 미수 금액</span><strong className={dashboard.kpiValue}>{won(outstanding)}</strong><span className={dashboard.kpiMeta}>미납 {unpaidPair.length}명</span><Link href={`/admin/operations/receipts?month=${month}&tab=pair&status=unpaid`}>미납 확인 <span aria-hidden="true">→</span></Link></section>
+      <section className={dashboard.kpiCard}><span className={dashboard.kpiLabel}>1:1 결제 확인</span><strong className={dashboard.kpiValue}>{duePrivate}<small>명</small></strong><span className={dashboard.kpiMeta}>잔여 1회 이하 · 초기 결제 미등록</span><Link href={`/admin/operations/receipts?month=${month}&tab=one`}>대상 학생 보기 <span aria-hidden="true">→</span></Link></section>
+      <section className={dashboard.kpiCard}><span className={dashboard.kpiLabel}>상담 연락 기한 도래</span><strong className={dashboard.kpiValue}>{followups}<small>건</small></strong><span className={dashboard.kpiMeta}>오늘까지 연락 예정</span><Link href="/admin/inquiries?stage=due">상담 확인 <span aria-hidden="true">→</span></Link></section>
+    </div>
+    <section className={dashboard.detailSection}><div className={dashboard.detailHead}><div><span className={dashboard.eyebrow}>상세 지표</span><h3>수납과 수업 배정</h3></div><Link href={`/admin/operations/closing?month=${month}`}>월 마감 상세 →</Link></div><div className={dashboard.detailGrid}><div><span>2:1 입금</span><strong>{won(receivedPair)}</strong></div><div><span>1:1 입금</span><strong>{won(receivedPrivate)}</strong></div><div><span>신규 상담</span><strong>{newInquiries}건</strong></div><div><span>수업 배정 기준 금액</span><strong>{won(scheduledValue)}</strong><small>{monthSessions.length}타임 배정</small></div></div><p className={dashboard.note}>입금은 해당 월에 기록된 납부일 기준입니다. 수업 배정 금액은 실제 입금과 별개의 참고 지표입니다.</p></section>
   </main>;
 }
