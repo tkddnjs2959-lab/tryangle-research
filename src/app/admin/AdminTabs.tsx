@@ -6,31 +6,55 @@ import { usePathname } from 'next/navigation';
 import styles from './admin.module.css';
 import { logout } from './actions';
 
-const tabs = [
-  ['dashboard', '/admin/dashboard', '운영 현황'],
-  ['notices', '/notices', '공지사항'],
-  ['learning', '/learning', '커리큘럼'],
-  ['schedule', '/admin/operations/schedule', '수업 시간표'],
-  ['coaching', '/admin/coaching', '학생·등록'],
-  ['calendar', '/admin/calendar', '상담·시작일 달력'],
-  ['accounts', '/admin/accounts', '선생님 관리'],
-  ['receipts', '/admin/operations/receipts', '월 수납'],
-  ['costs', '/admin/operations/costs', '비용·수익성'],
-  ['closing', '/admin/operations/closing', '월 마감'],
-  ['consultations', '/admin/inquiries', '상담문의'],
+const groups = [
+  { id: 'overview', label: '운영·재무', items: [
+    { id: 'dashboard', href: '/admin/dashboard', label: '운영 현황' },
+    { id: 'receipts', href: '/admin/operations/receipts', label: '월 수납' },
+    { id: 'costs', href: '/admin/operations/costs', label: '비용·수익성' },
+    { id: 'closing', href: '/admin/operations/closing', label: '월 마감' },
+  ] },
+  { id: 'lessons', label: '수업 운영', items: [
+    { id: 'schedule', href: '/admin/operations/schedule', label: '수업 시간표' },
+    { id: 'learning', href: '/learning', label: '커리큘럼' },
+  ] },
+  { id: 'people', label: '학생·선생님', items: [
+    { id: 'coaching', href: '/admin/coaching', label: '학생·등록' },
+    { id: 'accounts', href: '/admin/accounts', label: '선생님 관리' },
+  ] },
+  { id: 'communication', label: '상담·공지', items: [
+    { id: 'calendar', href: '/admin/calendar', label: '상담·시작일 달력' },
+    { id: 'consultations', href: '/admin/inquiries', label: '상담문의' },
+    { id: 'notices', href: '/notices', label: '공지사항' },
+  ] },
 ] as const;
 
-export default function AdminTabs({ active }: { active: typeof tabs[number][0] | 'class' }) {
+type ActiveTab = 'dashboard' | 'receipts' | 'costs' | 'closing' | 'schedule' | 'learning' | 'coaching' | 'accounts' | 'calendar' | 'consultations' | 'notices' | 'class';
+
+export default function AdminTabs({ active }: { active: ActiveTab }) {
   const pathname = usePathname();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   useEffect(() => setPendingHref(null), [pathname]);
+  const current = groups.find(group => group.items.some(item => item.id === active)) ?? groups[2];
+  const navLink = (href: string) => ({
+    'aria-busy': pendingHref === href || undefined,
+    onClick: () => { if (pathname !== href) setPendingHref(href); },
+  });
 
-  return <nav className={styles.tabs} aria-label="관리 업무" style={{ flexWrap: 'wrap' }}>
-    {tabs.map(([id, href, label]) => <Link key={id} href={href}
-      aria-current={id === active ? 'page' : undefined}
-      aria-busy={pendingHref === href || undefined}
-      onClick={() => { if (pathname !== href) setPendingHref(href); }}
-      className={`${styles.tab} ${id === active ? styles.tabOn : ''} ${pendingHref === href ? styles.tabPending : ''}`}>{label}</Link>)}<form action={logout}><button className={styles.tab} type="submit">로그아웃</button></form>
-  </nav>;
+  return <div className={styles.adminNav}>
+    <div className={styles.adminNavTop}>
+      <nav className={styles.adminNavPrimary} aria-label="관리자 상위 메뉴">
+        {groups.map(group => <Link key={group.id} href={group.items[0].href}
+          aria-current={group.id === current.id ? 'location' : undefined}
+          className={`${styles.adminNavGroup} ${group.id === current.id ? styles.adminNavGroupOn : ''} ${pendingHref === group.items[0].href ? styles.tabPending : ''}`}
+          {...navLink(group.items[0].href)}>{group.label}</Link>)}
+      </nav>
+      <form action={logout}><button className={styles.adminNavLogout} type="submit">로그아웃</button></form>
+    </div>
+    <nav className={styles.adminNavSecondary} aria-label={`${current.label} 하위 메뉴`}>
+      {current.items.map(item => <Link key={item.id} href={item.href}
+        aria-current={item.id === active ? 'page' : undefined}
+        className={`${styles.adminNavItem} ${item.id === active ? styles.adminNavItemOn : ''} ${pendingHref === item.href ? styles.tabPending : ''}`}
+        {...navLink(item.href)}>{item.label}</Link>)}
+    </nav>
+  </div>;
 }
-
