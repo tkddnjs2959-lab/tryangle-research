@@ -4,6 +4,7 @@ import { saveStudentPreferences } from './preferences-actions';
 import { saveConsultation } from '../calendar/actions';
 import TuitionInput from './TuitionInput';
 import StudentPhotoManager from './StudentPhotoManager';
+import StudentLessonHistory from './StudentLessonHistory';
 import type { CoachingStudentRow } from '@/lib/admin-data';
 import styles from '../admin.module.css';
 
@@ -29,6 +30,7 @@ export default function StudentDetails({ student, consultations = [], photoUrl =
           <button type="button" className={styles.btn} onClick={() => setOpen(false)}>닫기</button>
         </div>
         <StudentPhotoManager studentId={student.id} photoUrl={photoUrl} hasPhoto={Boolean(student.photoPath)} />
+        <StudentLessonHistory studentId={student.id} />
         <form action={async form => { try { await saveStudentPreferences(form); setError(''); setOpen(false); } catch (err) { setError(err instanceof Error ? err.message : '저장하지 못했습니다.'); } }} style={{ display:'grid', gap:14 }}>
           <input type="hidden" name="id" value={student.id}/>
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(175px,1fr))', gap:10 }}>

@@ -3,6 +3,7 @@ import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { saveSession, removeSession, moveSession, setScheduleClosure } from './actions';
 import styles from '../../admin.module.css';
+import ScheduleAttendance from './ScheduleAttendance';
 
 type Slot = { day: number; start: string; end: string };
 type Student = { id: string; name: string; lesson_plan: string | null; homeroom_teacher: string | null; assistant_teacher: string | null; preferred_slots: Slot[] | null; first_start_date: string | null };
@@ -227,7 +228,7 @@ export default function ScheduleBoard({ month, sessions, students, closures, fir
       </button>
       {expanded === lesson.key && <div style={{ paddingTop:8, color:'#372332', borderTop:'1px solid #efd8e6', marginTop:8 }}>
         {lesson.items.map(item => <div key={item.id} draggable={!isLocked(item.lesson_date)} onDragStart={event => { event.stopPropagation(); if (isLocked(item.lesson_date)) { event.preventDefault(); return; } event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', 'session:' + item.id); }}>
-          {names.get(item.student_id)?.name ?? '학생'} · {plans[names.get(item.student_id)?.lesson_plan ?? ''] ?? '상품 미정'}
+          <ScheduleAttendance sessionId={item.id} name={names.get(item.student_id)?.name ?? '학생'} /> · {plans[names.get(item.student_id)?.lesson_plan ?? ''] ?? '상품 미정'}
           <label> 담당 <select aria-label="회차 담당 선생님" key={item.id + '-' + item.teacher_name} value={item.teacher_name} disabled={pending || isLocked(item.lesson_date)} onChange={event => changeTeacher(item, event.target.value)}>{teachers.map(name => <option key={name} value={name}>{name === names.get(item.student_id)?.homeroom_teacher ? '담임 · ' : name === names.get(item.student_id)?.assistant_teacher ? '부담임 · ' : ''}{name}</option>)}</select></label>
           <form action={async form => { try { await removeSession(form); setRecentAssignment(previous => previous?.id === item.id ? null : previous); setRemovedIds(previous => [...previous, item.id]); router.refresh(); setNotice('배정을 취소했습니다.'); } catch { setError('배정 취소에 실패했습니다. 다시 시도해 주세요.'); } }}><input type="hidden" name="id" value={item.id}/><button type="submit" disabled={pending || isLocked(item.lesson_date)}>배정 취소</button></form>
         </div>)}
