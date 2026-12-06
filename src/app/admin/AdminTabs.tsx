@@ -7,6 +7,7 @@ import styles from './admin.module.css';
 import { logout } from './actions';
 
 const tabs = [
+  ['dashboard', '/admin/dashboard', '운영 현황'],
   ['notices', '/notices', '공지사항'],
   ['learning', '/learning', '커리큘럼'],
   ['schedule', '/admin/operations/schedule', '수업 시간표'],

@@ -76,7 +76,7 @@ export default async function MonthlyManagement({month, section, query='', statu
   
   if (section === 'receipts') return <section className={styles.block}>
     <h2 className={styles.blockTitle}>2:1 월별 수납 관리</h2>
-    <p>2:1은 월별 정액입니다. 수업·출결 횟수와 관계없이 월 수강료를 청구합니다. <Link href="/learning?tab=billing">1:1 4회 수강권·결제 예정 보기</Link></p>
+    <p>2:1은 월별 정액입니다. 수업·출결 횟수와 관계없이 월 수강료를 청구합니다. <Link href={`/admin/operations/receipts?month=${month}&tab=one`}>1:1 결제 관리</Link></p>
     <p className={styles.blockHint}>미납이 큰 학생부터 표시합니다. 납부일을 저장하면 해당 월 전액 수납으로 기록됩니다.</p>
     <div className={styles.metrics}>
       <div>청구 합계<strong>{billing.toLocaleString('ko-KR')}원</strong></div>
@@ -85,6 +85,7 @@ export default async function MonthlyManagement({month, section, query='', statu
       <div>청구액 미설정<strong>{unsetCount}명</strong></div>
     </div>
     <form className={styles.receiptFilters} method="get" action="/admin/operations/receipts">
+      <input type="hidden" name="tab" value="pair"/>
       <input type="hidden" name="month" value={month}/>
       <label>학생 검색<input type="search" name="q" maxLength={100} placeholder="학생 이름" defaultValue={query}/></label>
       <label>상태<select name="status" defaultValue={selectedStatus}><option value="all">전체</option><option value="unpaid">미납</option><option value="paid">납부 완료</option><option value="unset">청구액 미설정</option><option value="no-session">수업 배정 없음</option></select></label>

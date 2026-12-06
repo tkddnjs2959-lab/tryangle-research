@@ -2,6 +2,7 @@ import Link from 'next/link';
 import ScheduleBoard from './ScheduleBoard';
 import CostLedger from './CostLedger';
 import MonthlyManagement from './MonthlyManagement';
+import PrivateReceipts from './PrivateReceipts';
 import { notFound, redirect } from 'next/navigation';
 import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
@@ -20,7 +21,7 @@ const sections = {
 
 export default async function Page({ params, searchParams }: {
   params: Promise<{ section: string }>;
-  searchParams: Promise<{ month?: string; focus?: string; q?: string; status?: string; plan?: string; teacher?: string }>;
+  searchParams: Promise<{ month?: string; focus?: string; q?: string; status?: string; plan?: string; teacher?: string; tab?: string }>;
 }) {
   const identity = await currentAdminIdentity();
   if (!identity) redirect('/admin/login');
@@ -35,10 +36,11 @@ export default async function Page({ params, searchParams }: {
   const scheduleStart = new Date(Date.UTC(Number(month.slice(0,4)), Number(month.slice(5)) - 1, -6)).toISOString().slice(0,10);
   const scheduleEnd = new Date(Date.UTC(Number(month.slice(0,4)), Number(month.slice(5)), 8)).toISOString().slice(0,10);
   if(section==='schedule')await ensureRecurringSchedule(scheduleStart,scheduleEnd);
-  const needsPayments = section === 'receipts' || section === 'closing';
+  const needsPayments = section === 'closing';
   const needsSpend = section === 'costs' || section === 'closing';
   const previousMonth = new Date(Date.UTC(Number(month.slice(0,4)), Number(month.slice(5))-2, 1)).toISOString().slice(0,7);
   const nextMonth = next.slice(0,7);
+  const receiptTab = section==='receipts' ? `&tab=${search.tab==='pair'?'pair':'one'}` : '';
   const [payments, spend, scheduleData, studentsData, revenueData, closuresData, expensesData, clearedData] = await Promise.all([
     needsPayments ? db().from('payments').select('paid_at, amount, currency, status').gte('paid_at', start+'T00:00:00+09:00').lt('paid_at', next+'T00:00:00+09:00').order('paid_at') : null,
     needsSpend ? db().from('marketing_spend_daily').select('spend_date, platform, spend').gte('spend_date', start).lt('spend_date', next).order('spend_date') : null,
@@ -67,19 +69,21 @@ export default async function Page({ params, searchParams }: {
     <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>{sections[section]}</h1></div></header>
     <AdminTabs active={section}/>
     <div className={styles.searchForm} style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
-      <Link className={styles.btn} href={`/admin/operations/${section}?month=${previousMonth}`} aria-label="이전 달">‹</Link>
+      <Link className={styles.btn} href={`/admin/operations/${section}?month=${previousMonth}${receiptTab}`} aria-label="이전 달">‹</Link>
       <strong>{month.slice(0,4)}년 {Number(month.slice(5))}월</strong>
-      <Link className={styles.btn} href={`/admin/operations/${section}?month=${nextMonth}`} aria-label="다음 달">›</Link>
-      <form className={styles.toolbar}><label>조회 월 <input className={styles.input} type="month" name="month" defaultValue={month}/></label> <button className={styles.btn}>조회</button></form>
+      <Link className={styles.btn} href={`/admin/operations/${section}?month=${nextMonth}${receiptTab}`} aria-label="다음 달">›</Link>
+      <form className={styles.toolbar}>{section==='receipts'&&<input type="hidden" name="tab" value={search.tab==='pair'?'pair':'one'}/>}<label>조회 월 <input className={styles.input} type="month" name="month" defaultValue={month}/></label> <button className={styles.btn}>조회</button></form>
     </div>
-    {(section === 'receipts' || section === 'closing') && <MonthlyManagement month={month} section={section} query={search.q ?? ''} status={search.status ?? 'all'} plan={search.plan ?? 'all'} teacher={search.teacher ?? 'all'} />}
+    {section==='receipts'&&<nav className={styles.subTabs} aria-label="수납 구분"><Link className={`${styles.tab} ${search.tab!=='pair'?styles.tabOn:''}`} href={`/admin/operations/receipts?month=${month}&tab=one`}>1:1 · 4회 결제</Link><Link className={`${styles.tab} ${search.tab==='pair'?styles.tabOn:''}`} href={`/admin/operations/receipts?month=${month}&tab=pair`}>2:1 · 월별 수납</Link></nav>}
+    {section==='receipts' && search.tab!=='pair' && <PrivateReceipts month={month}/>}
+    {(section === 'closing' || (section==='receipts'&&search.tab==='pair')) && <MonthlyManagement month={month} section={section} query={search.q ?? ''} status={search.status ?? 'all'} plan={search.plan ?? 'all'} teacher={search.teacher ?? 'all'} />}
     {section === 'schedule' && <ScheduleBoard key={month} month={month} initialDate={search.focus&&/^20\d\d-\d\d-\d\d$/.test(search.focus)&&!Number.isNaN(Date.parse(search.focus))?search.focus:undefined} sessions={scheduleData?.data ?? []} students={studentsData?.data ?? []} closures={closuresData?.data ?? []} clearedWeeks={(clearedData?.data??[]).map(row=>row.week_start)} firstLessonDates={firstDates} /> }
     {section === 'closing' && <section className={styles.block}><h2 className={styles.blockTitle}>수업 배정 기준 월 매출</h2><p>총 {scheduled.length}타임 · 금액 설정 {priced.length}타임 · 확정 {Math.round(confirmedRevenue).toLocaleString('ko-KR')}원 · 예상 {Math.round(estimatedRevenue).toLocaleString('ko-KR')}원 · 합계 {Math.round(confirmedRevenue + estimatedRevenue).toLocaleString('ko-KR')}원</p><p>수업일이 지난 배정은 확정, 오늘과 이후 배정은 예상으로 계산합니다. 월 수강료를 주 1회 상품은 월 4타임, 주 2회 상품은 월 8타임으로 나눕니다.</p>{priced.length < scheduled.length && <p>수강료 정보가 없는 {scheduled.length - priced.length}타임은 계산에서 제외됩니다.</p>}<table className={styles.table}><thead><tr><th>수업일</th><th>학생</th><th>구분</th><th>타임당 매출</th></tr></thead><tbody>{effectiveRows.map(row => <tr key={row.id}><td>{row.lesson_date}</td><td>{row.student?.name ?? '학생'}</td><td>{row.lesson_date < today ? '확정' : '예상'}</td><td>{row.amount !== null && row.count ? Math.round(row.amount / row.count).toLocaleString('ko-KR') + '원' + (row.estimatedFromCurrent ? ' (현재 수강료 기준)' : '') : '금액 미설정'}</td></tr>)}</tbody></table></section>}
     {section === 'costs' && <CostLedger month={month} expenses={expensesData?.data ?? []} marketing={spend?.data ?? []} revenue={confirmedRevenue+estimatedRevenue} />}
     {section === 'closing' && <section className={styles.block}><h2>이번 달 회계상 비용</h2><p>운영 비용 {Math.round((expensesData?.data ?? []).reduce((sum, x) => sum + Number(x.amount),0)).toLocaleString('ko-KR')}원 · 기존 광고 집행 {Math.round((spend?.data ?? []).reduce((sum,x) => sum + Number(x.spend),0)).toLocaleString('ko-KR')}원</p><p>비용·수익성 탭에 입력한 발생일 기준입니다. 기존 광고 집행 기록과 중복 입력하지 마세요.</p></section>}
     {needsPayments && <section><h2>결제 기록</h2>{payments?.data?.length ? <table><thead><tr><th>결제일</th><th>금액</th><th>상태</th></tr></thead><tbody>
       {payments.data.map((p,i) => <tr key={i}><td>{new Date(p.paid_at).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'})}</td><td>{Number(p.amount).toLocaleString('ko-KR')} {p.currency}</td><td>{p.status}</td></tr>)}</tbody></table> : <p>해당 월의 결제 기록이 없습니다.</p>}
-      {section === 'receipts' && <p>미수잔액은 청구 원장 연결 후 산출됩니다.</p>}</section>}
+      </section>}
     {needsSpend && section === 'closing' && <section><h2>기존 광고 집행 내역</h2>{spend?.data?.length ? <table><thead><tr><th>집행일</th><th>매체</th><th>금액</th></tr></thead><tbody>
       {spend.data.map((s,i) => <tr key={i}><td>{s.spend_date}</td><td>{s.platform}</td><td>{Number(s.spend).toLocaleString('ko-KR')}</td></tr>)}</tbody></table> : <p>해당 월의 광고 집행 기록이 없습니다.</p>}</section>}
   </main>;

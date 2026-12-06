@@ -6,7 +6,7 @@ import AdminTabs from '../admin/AdminTabs';
 import ActionForm from './ActionForm';
 import CurriculumCalendar from './CurriculumCalendar';
 import { ensureRecurringSchedule } from '@/lib/recurring-schedule';
-import {savePlan,saveAttendance,savePackage} from './actions';
+import {saveAttendance} from './actions';
 import { trainerLogout } from '../trainer/actions';
 import ClassManagement from '../admin/coaching/ClassManagement';
 import styles from '../admin/admin.module.css';
@@ -21,7 +21,8 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
  const me=await learningIdentity();if(!me)redirect('/admin/login');
  const search=await searchParams,today=koreanToday();
  const month=/^20\d{2}-(0[1-9]|1[0-2])$/.test(search.month??'')?search.month!:today.slice(0,7);
- const tab=me.admin&&['plans','classes','attendance','billing'].includes(search.tab??'')?search.tab!: 'plans';
+ if(me.admin&&search.tab==='billing')redirect(`/admin/operations/receipts?month=${month}&tab=one`);
+ const tab=me.admin&&['plans','classes','attendance'].includes(search.tab??'')?search.tab!: 'plans';
  const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
  await ensureRecurringSchedule(month+'-01',end,me.admin?undefined:{teacher:me.teacher??''});
  const client=db();
@@ -30,9 +31,9 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
   client.from('learning_classes').select('*').eq('month',month+'-01').order('name'),
   client.from('learning_plans').select('*').gte('lesson_date',month+'-01').lt('lesson_date',end),
   readPages((a,b)=>client.from('lesson_attendance').select('*').order('session_id').range(a,b)),
-  me.admin?readPages((a,b)=>client.from('lesson_packages').select('*').order('starts_on').order('id').range(a,b)):null
+  null
  ]);
- if(st.error||cl.error||pl.error||at.error||pk?.error)throw new Error('수업 운영 자료를 불러오지 못했습니다.');
+ if(st.error||cl.error||pl.error||at.error)throw new Error('수업 운영 자료를 불러오지 못했습니다.');
  const sessions:Session[]=[];
  for(let offset=0;;offset+=1000){const r=await client.from('lesson_sessions').select('id,student_id,lesson_date,start_time,end_time,teacher_name').order('lesson_date').order('id').range(offset,offset+999);if(r.error)throw new Error('시간표를 불러오지 못했습니다.');sessions.push(...r.data);if(r.data.length<1000)break;}
  const allStudents=st.data??[],students=me.admin?allStudents:allStudents.filter(s=>s.homeroom_teacher===me.teacher||s.assistant_teacher===me.teacher||sessions.some(l=>l.student_id===s.id&&l.teacher_name===me.teacher));
@@ -41,9 +42,6 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
  const attendance=new Map((at.data??[]).map(a=>[a.session_id,a]));
  const classes=(cl.data??[]).filter(c=>me.admin||monthSessions.some(s=>c.student_ids.includes(s.student_id)));
  const plans=pl.data??[];
- const packages=pk?.data??[];
- const privateStudents=students.filter(s=>['one_lead','one_team'].includes(s.lesson_plan));
- const balances=privateStudents.map(s=>{const p=packages.filter(p=>p.student_id===s.id);const first=p[0]?.starts_on;const used=first?sessions.filter(l=>l.student_id===s.id&&l.lesson_date>=first&&attendance.get(l.id)?.deduct===true).length:0;return {student:s,packages:p,used,remaining:p.length*4-used};}).sort((a,b)=>(a.packages.length?a.remaining:-999)-(b.packages.length?b.remaining:-999));
  return <main className={styles.page}><header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>{me.admin?'커리큘럼':'월간 커리큘럼'}</h1></div></header>
   {me.admin?<AdminTabs active="learning"/>:<nav className={styles.tabs} aria-label="트레이너 메뉴"><Link className={styles.tab} href="/trainer">내 수업으로</Link><form action={trainerLogout}><button className={styles.tab}>로그아웃</button></form></nav>}
   {me.admin&&<nav className={styles.subTabs} aria-label="커리큘럼 메뉴">{[['plans','월간 커리큘럼'],['classes','반 배정']].map(([key,label])=><Link key={key} aria-current={tab===key?'page':undefined} className={`${styles.tab} ${tab===key?styles.tabOn:''}`} href={`/learning?tab=${key}&month=${month}`}>{label}</Link>)}</nav>}
@@ -51,6 +49,5 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
   {tab==='classes'&&me.admin&&<ClassManagement month={month} />}
   {tab==='plans'&&<CurriculumCalendar month={month} classes={classes} sessions={sessions} plans={plans} names={names} editor={{admin:me.admin,teacher:me.teacher??null}} students={me.admin?allStudents.map(s=>({id:s.id,name:s.name})):[]}/>}
   {tab==='attendance'&&<section className={styles.block}><h2>{month} 출결</h2><p>출석·지각은 1회 차감합니다. 결석·취소는 관리자가 결정합니다. 2:1 출결은 월별 결제 금액에 영향을 주지 않습니다.</p>{monthSessions.sort((a,b)=>Number(attendance.get(a.id)?.deduct!==null)-Number(attendance.get(b.id)?.deduct!==null)||a.lesson_date.localeCompare(b.lesson_date)).map(l=>{const a=attendance.get(l.id);return <details key={l.id} style={{padding:12,borderBottom:'1px solid #eadde5'}}><summary>{l.lesson_date} {l.start_time.slice(0,5)} · {names.get(l.student_id)} · {a?labels[a.status]:'미기록'} {a?.deduct===null?'— 차감 결정 대기':''}</summary><ActionForm action={saveAttendance}><input type="hidden" name="sessionId" value={l.id}/><label>출결<select name="status" defaultValue={a?.status??'present'}>{Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>{me.admin&&<label>결석·취소 차감 결정<select name="deduct" defaultValue={a?.deduct===null||!a?'':a.deduct?'yes':'no'}><option value="">결정 대기</option><option value="yes">차감</option><option value="no">미차감</option></select></label>}<label>사유·메모<input name="reason" defaultValue={a?.reason??''} maxLength={500} className={styles.input}/></label><label>보강할 원래 수업<select name="makeupFor" defaultValue={a?.makeup_for??''}><option value="">일반 수업</option>{sessions.filter(o=>o.student_id===l.student_id&&o.id!==l.id&&attendance.get(o.id)?.deduct===false).map(o=><option key={o.id} value={o.id}>{o.lesson_date} {o.start_time.slice(0,5)}</option>)}</select></label><button>출결 저장</button></ActionForm></details>})}</section>}
-  {tab==='billing'&&me.admin&&<section className={styles.block}><h2>1:1 · 4회 수강권</h2><p>첫 등록 시 현재 결제분의 시작일을 지정하고 해당일부터 출결을 입력하세요. 다음 결제를 미리 등록하면 잔여 횟수에 4회가 추가됩니다.</p><p><Link href={`/admin/operations/receipts?month=${month}`}>2:1 월별 수납 관리</Link> · 2:1은 월별 정액이며 출결 횟수에 따라 달라지지 않습니다.</p>{balances.map(({student:s,packages:p,used,remaining})=><details key={s.id} open={p.length>0&&remaining<=1} style={{padding:12,borderBottom:'1px solid #eadde5'}}><summary>{s.name} · {!p.length?'초기 등록 필요':remaining<=0?'결제 필요':remaining===1?'다음 결제 예정':'이용 중'} · {p.length?`잔여 ${remaining}회 / 총 ${used}회 차감`:''}</summary><p>다음 결제 대상 수업: {p.length ? (sessions.filter(l=>l.student_id===s.id&&l.lesson_date>=today&&!attendance.has(l.id))[Math.max(0,remaining)]?.lesson_date??'시간표 배정 필요') : '현재 결제분 등록 필요'}</p><p>결석·취소 중 차감 결정 대기: {sessions.filter(l=>l.student_id===s.id&&attendance.get(l.id)?.deduct===null).length}건</p><ActionForm action={savePackage}><input type="hidden" name="studentId" value={s.id}/><label>{p.length?'다음 결제분 시작일':'현재 결제분 시작일'}<input type="date" name="startsOn" required/></label><label>결제일<input type="date" name="paidOn" defaultValue={today} required max={today}/></label><label>4회 결제 금액<input name="amount" type="number" min={0} defaultValue={s.monthly_tuition??''} required/></label><button>4회 결제 등록</button></ActionForm><ul>{p.map(p=><li key={p.id}>{p.paid_on} · {Number(p.amount).toLocaleString('ko-KR')}원 · 시작 {p.starts_on}</li>)}</ul></details>)}</section>}
  </main>;
 }
