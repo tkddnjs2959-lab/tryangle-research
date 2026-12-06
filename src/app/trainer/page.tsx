@@ -5,6 +5,7 @@ import { db } from '@/lib/supabase';
 import { trainerLogout, trainerRecordTuition, trainerChangePassword } from './actions';
 import styles from '../admin/admin.module.css';
 import TrainerSchedule from './TrainerSchedule';
+import TrainerStudentPhotoManager from './TrainerStudentPhotoManager';
 export const dynamic='force-dynamic';
 export const metadata={title:'내 수업·학생 · JAUT 매체연기',robots:{index:false,follow:false}};
 const plans:Record<string,string>={one_lead:'1:1 대표',one_team:'1:1 소속',pair_once:'2:1 주 1회',pair_twice:'2:1 주 2회'};
@@ -46,6 +47,7 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
       {selected&&<article style={{marginTop:16,padding:16,border:'1px solid #eadde5',borderRadius:10}}>
         <h3>{selected.name} · {selected.status==='active'?'수강생':selected.status==='waitlist'?'대기생':selected.status}</h3>
         {selected.photo_path&&photos.get(selected.photo_path)&&<img src={photos.get(selected.photo_path)??''} alt={`${selected.name} 학생 사진`} style={{display:'block',width:'min(100%,420px)',maxHeight:520,objectFit:'contain',margin:'0 auto 20px',borderRadius:12}}/>}
+        <TrainerStudentPhotoManager key={selected.id} studentId={selected.id} photoUrl={selected.photo_path ? photos.get(selected.photo_path) ?? null : null}/>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12}}>{[
           ['이름',selected.name],['연락처',selected.contact],['출생년도',selected.birth_year],['성별',selected.gender==='female'?'여성':'남성'],['사는 곳',selected.residence],['학생 상태',selected.status],['수강 상품',plans[selected.lesson_plan??'']],['월 수강료',selected.monthly_tuition?.toLocaleString('ko-KR')+'원'],['담임 선생님',selected.homeroom_teacher],['부담임 선생님',selected.assistant_teacher],['첫 시작일',selected.first_start_date],['학교',selected.school],['이번 달 배정',sessions.filter(s=>s.student_id===selected.id&&s.lesson_date.startsWith(month)).length+'타임']
         ].map(([label,value])=><div key={String(label)} style={{border:'1px solid #eadde5',padding:10,borderRadius:8}}><small>{label}</small><br/><strong>{value||'미입력'}</strong></div>)}</div>
