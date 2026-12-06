@@ -678,6 +678,7 @@ export type CoachingStudentRow = {
   assistantTeacher: string | null;
   preferredSlots: { day: number; start: string; end: string }[];
   weeklySchedule: { day: number; start: string; end: string; teacher: string }[];
+  weeklyScheduleEffectiveOn: string;
   firstStartDate: string | null;
   photoPath: string | null;
   actor: {
@@ -732,6 +733,7 @@ type CoachingStudentDbRow = {
   assistant_teacher: string | null;
   preferred_slots: { day: number; start: string; end: string }[] | null;
   weekly_schedule: { day: number; start: string; end: string; teacher: string }[] | null;
+  weekly_schedule_effective_on: string;
   first_start_date: string | null;
   photo_path: string | null;
 };
@@ -748,7 +750,7 @@ export async function listCoachingStudents(
   const client = db();
   let query = client
     .from('coaching_students')
-    .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, monthly_tuition, first_start_date, photo_path', { count: 'exact' })
+    .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, weekly_schedule_effective_on, monthly_tuition, first_start_date, photo_path', { count: 'exact' })
     ;
 
   if (filters.gender) query = query.eq('gender', filters.gender);
@@ -781,7 +783,7 @@ export async function listCoachingStudents(
         .order('name', { ascending: true }).order('id', { ascending: true })
         .range(0, end),
       client.from('coaching_students')
-        .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, monthly_tuition, first_start_date, photo_path')
+        .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, weekly_schedule_effective_on, monthly_tuition, first_start_date, photo_path')
         .neq('status', 'archived').is('birth_year', null)
         .ilike('name', `%${filters.query ?? ''}%`)
         .order('name', { ascending: true }).order('id', { ascending: true })
@@ -809,7 +811,7 @@ export async function listCoachingStudents(
     data = allMatches.slice(start, start + pageSize);
   } else {
     let batchQuery = client.from('coaching_students')
-      .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, monthly_tuition, first_start_date, photo_path')
+      .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, weekly_schedule_effective_on, monthly_tuition, first_start_date, photo_path')
       .neq('status', 'archived')
       .is('birth_year', null);
     if (filters.gender) batchQuery = batchQuery.eq('gender', filters.gender);
@@ -853,6 +855,7 @@ export async function listCoachingStudents(
       assistantTeacher: r.assistant_teacher,
       preferredSlots: r.preferred_slots ?? [],
       weeklySchedule: r.weekly_schedule ?? [],
+      weeklyScheduleEffectiveOn: r.weekly_schedule_effective_on,
       firstStartDate: r.first_start_date,
       photoPath: r.photo_path,
       createdAt: r.created_at,
@@ -939,6 +942,7 @@ export async function createCoachingStudent(input: {
   university?: string | null;
   actingLevel?: string | null;
   weeklySchedule?: { day: number; start: string; end: string; teacher: string }[];
+  weeklyScheduleEffectiveOn?: string;
   monthlyTuition?: number | null;
   status?: string;
   lessonPlan?: string | null;
@@ -958,6 +962,7 @@ export async function createCoachingStudent(input: {
     university: input.university ?? null,
     level: input.actingLevel ?? null,
     weekly_schedule: input.weeklySchedule ?? [],
+    weekly_schedule_effective_on: input.weeklyScheduleEffectiveOn ?? new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()),
     monthly_tuition: input.monthlyTuition ?? null,
     status: input.status ?? 'active',
     lesson_plan: input.lessonPlan ?? null,

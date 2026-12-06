@@ -53,7 +53,7 @@ export default function StudentDetails({ student, account, consultations = [], p
             <label style={fieldStyle}>월 수강료 (원)<TuitionInput initial={student.monthlyTuition?.toString() ?? ''}/></label>
             <label style={fieldStyle}>담임 선생님<select className={styles.input} name="homeroomTeacher" defaultValue={student.homeroomTeacher ?? ''}><option value="">미배정</option><option>이주아 T</option><option>김유리 T</option></select></label>
             <label style={fieldStyle}>부담임 선생님<select className={styles.input} name="assistantTeacher" defaultValue={student.assistantTeacher ?? ''}><option value="">미배정</option><option>이주아 T</option><option>김유리 T</option></select></label>
-            <WeeklyScheduleField initial={student.weeklySchedule}/>
+            <WeeklyScheduleField initial={student.weeklySchedule} effectiveOn={student.weeklyScheduleEffectiveOn}/>
           </div>
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(260px,1fr))', gap:12 }}>
             <label style={fieldStyle}>첫 시작일 (직접 입력 시 우선 적용)<input className={styles.input} name="firstStartDate" type="date" defaultValue={student.firstStartDate ?? ''}/></label>

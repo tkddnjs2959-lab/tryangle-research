@@ -24,7 +24,7 @@ export default async function ClassManagement({month = koreanToday().slice(0, 7)
     </ActionForm>
     <h3>배정된 반</h3>
     {(classes.data ?? []).map(c => <article key={c.id} style={{ borderTop: '1px solid #eadde5', padding: '12px 0' }}>
-      <strong>{c.month.slice(0, 7)} · {c.name}</strong><p>{c.student_ids.map((id: string) => names.get(id) ?? '학생').join(' · ')}</p>
+      <strong>{c.student_ids.map((id: string) => names.get(id) ?? '학생').join(', ')} ({c.name})</strong><p>{c.month.slice(0, 7)} 반</p>
       <ClassDetails id={c.id} name={c.name} month={c.month.slice(0, 7)} ids={c.student_ids} notice={c.notice} students={students.data ?? []} />
     </article>)}
   </section>;
