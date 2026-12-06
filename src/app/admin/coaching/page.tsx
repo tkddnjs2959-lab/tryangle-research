@@ -8,7 +8,6 @@ import AdminTabs from '../AdminTabs';
 import StudentDetails from './StudentDetails';
 import styles from '../admin.module.css';
 import AddCoachingStudentForm from './AddCoachingStudentForm';
-import ClassManagement from './ClassManagement';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: '1:1 매체연기 코칭 · 어드민', robots: { index: false, follow: false } };
@@ -62,7 +61,6 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
       <AdminTabs active="coaching" />
 
       <AddCoachingStudentForm />
-      <ClassManagement />
       <form action="/admin/coaching" className={styles.studentFilters}>
         <label>성별 <select name="gender" defaultValue={gender ?? 'all'}><option value="all">전체</option><option value="female">여성</option><option value="male">남성</option></select></label>
         <label>나이 <select name="age" defaultValue={age ?? 'all'}><option value="all">전체</option><option value="under20">20세 미만</option><option value="20s">20대</option><option value="30s">30대</option><option value="40plus">40세 이상</option><option value="unknown">나이 미상</option></select></label>

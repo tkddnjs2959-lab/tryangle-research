@@ -5,10 +5,9 @@ import ClassDetails from '@/app/learning/ClassDetails';
 import { saveClass } from '@/app/learning/actions';
 import styles from '../admin.module.css';
 
-export default async function ClassManagement() {
-  const month = koreanToday().slice(0, 7);
+export default async function ClassManagement({month = koreanToday().slice(0, 7)}:{month?:string}) {
   const [classes, students] = await Promise.all([
-    db().from('learning_classes').select('id,name,month,student_ids,notice').order('month', { ascending: false }).order('name').limit(100),
+    db().from('learning_classes').select('id,name,month,student_ids,notice').eq('month',month+'-01').order('name').limit(100),
     db().from('coaching_students').select('id,name,lesson_plan').eq('status', 'active').order('name').limit(10000),
   ]);
   if (classes.error || students.error) throw new Error('반 배정 정보를 불러오지 못했습니다.');
@@ -19,7 +18,7 @@ export default async function ClassManagement() {
     <ActionForm action={saveClass}>
       <label>적용 월 <input type="month" name="month" defaultValue={month} required /></label>
       <label>반 이름 <input className={styles.input} name="name" maxLength={80} placeholder="월·수 14시 A반" required /></label>
-      <label>학생 선택 <select className={styles.input} name="students" multiple size={6} required>{(students.data ?? []).map(s => <option key={s.id} value={s.id}>{s.name} · {s.lesson_plan?.startsWith('one_') ? '1:1' : '2:1'}</option>)}</select></label>
+      <fieldset><legend>학생 선택 (1:1은 1명, 2:1은 2명)</legend>{(students.data ?? []).map(s => <label key={s.id} style={{display:'inline-flex',margin:7,gap:4}}><input type="checkbox" name="students" value={s.id}/>{s.name} · {s.lesson_plan?.startsWith('one_') ? '1:1' : '2:1'}</label>)}</fieldset>
       <label>학생 안내 공지 <textarea className={styles.input} name="notice" maxLength={2000} /></label>
       <button className={styles.btn}>반 등록</button>
     </ActionForm>

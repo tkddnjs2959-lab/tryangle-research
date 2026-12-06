@@ -1,0 +1,22 @@
+'use client';
+import { useState } from 'react';
+import Link from 'next/link';
+import styles from '../admin/admin.module.css';
+
+type Session={id:string;student_id:string;lesson_date:string;start_time:string;end_time:string;teacher_name:string;coaching_students:{name:string;lesson_plan:string|null}|null};
+const plans:Record<string,string>={one_lead:'1:1 대표',one_team:'1:1 소속',pair_once:'2:1 주 1회',pair_twice:'2:1 주 2회'};
+const localDate=(date:Date)=>date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
+export default function TrainerSchedule({month,sessions,ownedIds}:{month:string;sessions:Session[];ownedIds:string[]}){
+ const [view,setView]=useState<'week'|'month'>('week');
+ const [week,setWeek]=useState(0);
+ const base=new Date(month+'-01T12:00:00');
+ base.setDate(base.getDate()-(base.getDay()+6)%7+week*7);
+ const days=Array.from({length:7},(_,i)=>{const day=new Date(base);day.setDate(day.getDate()+i);return localDate(day)});
+ const monthDays=Array.from({length:new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate()},(_,i)=>month+'-'+String(i+1).padStart(2,'0'));
+ const hours=[...new Set(sessions.map(s=>s.start_time.slice(0,5)))].sort();
+ const owned=new Set(ownedIds);
+ const card=(items:Session[])=><div style={{display:'grid',gap:3}}>{items.map(s=><div key={s.id} style={{borderLeft:'4px solid '+(s.teacher_name==='김유리 T'?'#2563eb':'#ec4899'),background:s.teacher_name==='김유리 T'?'#eff6ff':'#fff1f7',padding:6,borderRadius:7,fontSize:12}}><strong>{s.start_time.slice(0,5)} {s.coaching_students?.name??'학생'}</strong><br/>{s.teacher_name} · {plans[s.coaching_students?.lesson_plan??'']??'수업'}{owned.has(s.student_id)&&<><br/><Link href={`/trainer?tab=students&student=${s.student_id}`}>학생 정보</Link></>}</div>)}</div>;
+ return <section className={styles.block}><h2>{month} 전체 시간표</h2><p>담당 학생의 상세 정보만 열 수 있습니다.</p><div className={styles.summary}><button className={styles.btn} onClick={()=>setView('week')}>주간</button><button className={styles.btn} onClick={()=>setView('month')}>월간</button>{view==='week'&&<><button className={styles.btn} onClick={()=>setWeek(w=>w-1)}>이전 주</button><strong>{days[0]} ~ {days[6]}</strong><button className={styles.btn} onClick={()=>setWeek(w=>w+1)}>다음 주</button></>}</div>
+ {view==='week'?<div style={{overflowX:'auto'}}><div style={{display:'grid',gridTemplateColumns:'68px repeat(7,minmax(145px,1fr))',minWidth:1100,border:'1px solid #e8dfe5',borderRadius:12,background:'#fff'}}><strong style={{padding:12}}>시간</strong>{days.map(day=><strong key={day} style={{padding:12,background:'#fcf5f9'}}>{day.slice(5)} ({'일월화수목금토'[new Date(day+'T12:00:00').getDay()]})</strong>)}{hours.map(hour=><div key={hour} style={{display:'contents'}}><strong style={{padding:12,borderTop:'1px solid #e8dfe5'}}>{hour}</strong>{days.map(day=><div key={day} style={{minHeight:90,padding:7,borderTop:'1px solid #e8dfe5',borderLeft:'1px solid #e8dfe5'}}>{card(sessions.filter(s=>s.lesson_date===day&&s.start_time.startsWith(hour)))}</div>)}</div>)}</div></div>:<div style={{display:'grid',gridTemplateColumns:'repeat(7,minmax(0,1fr))',gap:5,background:'#fff',borderRadius:12,padding:6}}>{['월','화','수','목','금','토','일'].map(d=><strong key={d} style={{textAlign:'center'}}>{d}</strong>)}{Array.from({length:(new Date(month+'-01T12:00:00').getDay()+6)%7},(_,i)=><div key={i}/>)}{monthDays.map(day=><div key={day} style={{minHeight:110,padding:6,border:'1px solid #eadce5',borderRadius:8}}><strong>{Number(day.slice(-2))}</strong>{card(sessions.filter(s=>s.lesson_date===day))}</div>)}</div>}
+ {!sessions.length&&<p>해당 월에 배정된 수업이 없습니다.</p>}</section>;
+}

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import styles from './admin.module.css';
+import { logout } from './actions';
 
 const tabs = [
   ['learning', '/learning', '커리큘럼·출결'],
@@ -27,7 +28,7 @@ export default function AdminTabs({ active }: { active: typeof tabs[number][0] |
       aria-current={id === active ? 'page' : undefined}
       aria-busy={pendingHref === href || undefined}
       onClick={() => { if (pathname !== href) setPendingHref(href); }}
-      className={`${styles.tab} ${id === active ? styles.tabOn : ''} ${pendingHref === href ? styles.tabPending : ''}`}>{label}</Link>)}
+      className={`${styles.tab} ${id === active ? styles.tabOn : ''} ${pendingHref === href ? styles.tabPending : ''}`}>{label}</Link>)}<form action={logout}><button className={styles.tab} type="submit">로그아웃</button></form>
   </nav>;
 }
 

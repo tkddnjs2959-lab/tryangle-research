@@ -6,6 +6,8 @@ import AdminTabs from '../admin/AdminTabs';
 import ActionForm from './ActionForm';
 import ExportPlan from './ExportPlan';
 import {savePlan,saveAttendance,savePackage} from './actions';
+import { trainerLogout } from '../trainer/actions';
+import ClassManagement from '../admin/coaching/ClassManagement';
 import styles from '../admin/admin.module.css';
 export const dynamic='force-dynamic';
 export const metadata={title:'커리큘럼·출결 · JAUT 매체연기',robots:{index:false,follow:false}};
@@ -18,7 +20,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
  const me=await learningIdentity();if(!me)redirect('/admin/login');
  const search=await searchParams,today=koreanToday();
  const month=/^20\d{2}-(0[1-9]|1[0-2])$/.test(search.month??'')?search.month!:today.slice(0,7);
- const tab=['plans','attendance','billing'].includes(search.tab??'')?search.tab!:'plans';
+ const tab=['plans','classes','attendance','billing'].includes(search.tab??'')?search.tab!:'plans';
  const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
  const client=db();
  const [st,cl,pl,at,pk]=await Promise.all([
@@ -41,10 +43,10 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
  const privateStudents=students.filter(s=>['one_lead','one_team'].includes(s.lesson_plan));
  const balances=privateStudents.map(s=>{const p=packages.filter(p=>p.student_id===s.id);const first=p[0]?.starts_on;const used=first?sessions.filter(l=>l.student_id===s.id&&l.lesson_date>=first&&attendance.get(l.id)?.deduct===true).length:0;return {student:s,packages:p,used,remaining:p.length*4-used};}).sort((a,b)=>(a.packages.length?a.remaining:-999)-(b.packages.length?b.remaining:-999));
  return <main className={styles.page}><header className={styles.topbar}><h1 className={styles.h1}>커리큘럼·출결</h1></header>
-  {me.admin?<AdminTabs active="learning"/>:<Link href="/trainer">내 수업으로</Link>}
-  {me.admin&&<p>반 배정과 학생 이동은 <Link href="/admin/coaching">학생·등록</Link>에서 관리합니다.</p>}
-  <nav className={styles.tabs}>{[['plans','월간 커리큘럼'],['attendance','출결 관리'],...(me.admin?[['billing','1:1 수강권']]:[])].map(([key,label])=><Link key={key} className={styles.tab} href={`/learning?tab=${key}&month=${month}`}>{label}</Link>)}</nav>
+  {me.admin?<AdminTabs active="learning"/>:<><Link href="/trainer">내 수업으로</Link><form action={trainerLogout}><button>로그아웃</button></form></>}
+  <nav className={styles.tabs}>{[['plans','월간 커리큘럼'],...(me.admin?[['classes','반 배정']]:[]),['attendance','출결 관리'],...(me.admin?[['billing','1:1 수강권']]:[])].map(([key,label])=><Link key={key} className={styles.tab} href={`/learning?tab=${key}&month=${month}`}>{label}</Link>)}</nav>
   <form><input type="hidden" name="tab" value={tab}/><label>조회 월 <input type="month" name="month" defaultValue={month}/></label> <button>조회</button></form>
+  {tab==='classes'&&me.admin&&<ClassManagement month={month} />}
   {tab==='plans'&&<>
    {classes.map(c=>{const lessons=sessions.filter(s=>s.lesson_date.startsWith(month)&&c.student_ids.includes(s.student_id));const unique=[...new Map(lessons.map(l=>[`${l.lesson_date}|${l.start_time}|${l.teacher_name}`,l])).values()];const rows=unique.map(l=>{const p=plans.find(p=>p.class_id===c.id&&p.lesson_date===l.lesson_date&&p.start_time===l.start_time&&p.teacher_name===l.teacher_name);return {date:l.lesson_date,time:l.start_time.slice(0,5),teacher:l.teacher_name,topic:p?.topic??'',content:p?.content??'',preparation:p?.preparation??''};});return <section className={styles.block} key={c.id}><h2>{c.name}</h2><p>{c.student_ids.map((id:string)=>names.get(id)??'학생').join(' · ')}</p><ExportPlan name={c.name} month={month} notice={c.notice} rows={rows}/>{unique.length===0&&<p>시간표에 수업을 먼저 배정해 주세요.</p>}{unique.map(l=>{const p=plans.find(p=>p.class_id===c.id&&p.lesson_date===l.lesson_date&&p.start_time===l.start_time&&p.teacher_name===l.teacher_name);return <details key={l.id} style={{padding:12,borderBottom:'1px solid #eadde5'}}><summary>{l.lesson_date} {l.start_time.slice(0,5)} · {l.teacher_name} · {p?.topic||'미작성'}</summary>{me.admin||l.teacher_name===me.teacher?<ActionForm action={savePlan}><input type="hidden" name="classId" value={c.id}/><input type="hidden" name="sessionId" value={l.id}/><label>주제<input name="topic" maxLength={120} defaultValue={p?.topic??''} className={styles.input}/></label><label>수업 내용<textarea name="content" maxLength={2000} defaultValue={p?.content??''} className={styles.input} rows={4}/></label><label>준비물·과제<input name="preparation" maxLength={500} defaultValue={p?.preparation??''} className={styles.input}/></label><button>커리큘럼 저장</button></ActionForm>:<p style={{whiteSpace:'pre-wrap'}}>{p?.content||'담당 선생님 작성 대기'}</p>}</details>})}</section>})}
   </>}

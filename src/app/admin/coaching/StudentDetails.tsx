@@ -29,8 +29,8 @@ export default function StudentDetails({ student, consultations = [], photoUrl =
           <div><h2 style={{ margin:0, fontSize:22 }}>{student.name} 학생 정보</h2><small style={{ color:'#765d6c' }}>기본 정보, 수강 조건, 상담 기록을 한곳에서 확인합니다.</small></div>
           <button type="button" className={styles.btn} onClick={() => setOpen(false)}>닫기</button>
         </div>
+        {photoUrl && <img src={photoUrl} alt={`${student.name} 학생 사진`} style={{display:'block',width:'min(100%,420px)',maxHeight:520,objectFit:'contain',margin:'0 auto 20px',borderRadius:12}} />}
         <StudentPhotoManager studentId={student.id} photoUrl={photoUrl} hasPhoto={Boolean(student.photoPath)} />
-        <StudentLessonHistory studentId={student.id} />
         <form action={async form => { try { await saveStudentPreferences(form); setError(''); setOpen(false); } catch (err) { setError(err instanceof Error ? err.message : '저장하지 못했습니다.'); } }} style={{ display:'grid', gap:14 }}>
           <input type="hidden" name="id" value={student.id}/>
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(175px,1fr))', gap:10 }}>
@@ -52,6 +52,7 @@ export default function StudentDetails({ student, consultations = [], photoUrl =
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <div style={{ display:'flex', justifyContent:'flex-end' }}><button className={styles.btn} type="submit">변경 저장</button></div>
         </form>
+        <StudentLessonHistory studentId={student.id} />
         <section style={{ marginTop:20, borderTop:'1px solid #f0e3eb', paddingTop:14 }}>
           <h3 style={{ margin:'0 0 10px' }}>상담 기록</h3>
           <form action={async form => { try { await saveConsultation(form); setError(''); } catch (err) { setError(err instanceof Error ? err.message : '상담을 저장하지 못했습니다.'); } }} style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))', gap:8 }}>
