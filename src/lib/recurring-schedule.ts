@@ -53,9 +53,20 @@ export async function ensureRecurringSchedule(from:string,to:string,scope?:{stud
   }
  }
  const stale=sessionsResult.data?.filter(s=>scopedIds.has(s.student_id)&&s.schedule_source==='recurring'&&s.lesson_date>today&&s.recurrence_key&&!desired.has(s.recurrence_key)&&!cleared.has(mondayOf(s.lesson_date)))??[];
- if(stale.length){const removed=await client.from('lesson_sessions').delete().in('id',stale.map(s=>s.id));if(removed.error)throw new Error('변경된 반복 시간표를 갱신하지 못했습니다. 출결·피드백이 있는 미래 회차를 확인해 주세요.');}
- const staleIds=new Set(stale.map(s=>s.id));
- const sessions=(sessionsResult.data??[]).filter(s=>!staleIds.has(s.id));
+ const deletedStaleIds=new Set<string>();
+ if(stale.length){
+  const staleIds=stale.map(s=>s.id);
+  const attendance=await client.from('lesson_attendance').select('session_id,makeup_for').or(`session_id.in.(${staleIds.join(',')}),makeup_for.in.(${staleIds.join(',')})`);
+  if(attendance.error)throw new Error('변경된 반복 시간표의 출결을 확인하지 못했습니다.');
+  const protectedIds=new Set((attendance.data??[]).flatMap(a=>[a.session_id,a.makeup_for].filter(Boolean)));
+  const removable=stale.filter(s=>!protectedIds.has(s.id));
+  if(removable.length){
+   const removed=await client.from('lesson_sessions').delete().in('id',removable.map(s=>s.id));
+   if(removed.error)throw new Error('변경된 반복 시간표를 갱신하지 못했습니다.');
+   removable.forEach(s=>deletedStaleIds.add(s.id));
+  }
+ }
+ const sessions=(sessionsResult.data??[]).filter(s=>!deletedStaleIds.has(s.id));
  const existingKeys=new Set(sessions.map(s=>s.recurrence_key).filter(Boolean));
  for(const student of studentsResult.data??[]){
   if(student.status!=='active')continue;
@@ -68,10 +79,6 @@ export async function ensureRecurringSchedule(from:string,to:string,scope?:{stud
     if(exceptions.has(key))continue;
     desired.add(key);
     if(existingKeys.has(key))continue;
-    const weekPrefix=`${student.id}|${week}|`;
-    const expectedCount=[...desired].filter(value=>value.startsWith(weekPrefix)).length+[...exceptions].filter(value=>value.startsWith(weekPrefix)).length;
-    const weekCount=sessions.filter(s=>s.student_id===student.id&&mondayOf(s.lesson_date)===week).length;
-    if(weekCount>=expectedCount)continue;
     const overlapping=sessions.filter(s=>s.lesson_date===day&&s.start_time.slice(0,5)<slot.end&&s.end_time.slice(0,5)>slot.start);
     if(overlapping.some(s=>s.student_id===student.id))continue;
     const sameTeacher=overlapping.filter(s=>s.teacher_name===slot.teacher);

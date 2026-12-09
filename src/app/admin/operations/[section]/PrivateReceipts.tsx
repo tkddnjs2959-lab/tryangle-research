@@ -17,13 +17,27 @@ export default async function PrivateReceipts({month}:{month:string}) {
   const attendance=new Map((attendanceResult.data ?? []).map(row=>[row.session_id,row.deduct]));
   const rows=students.map(student=>{
     const purchased=packages.filter(row=>row.student_id===student.id);
-    const first=purchased[0]?.starts_on;
-    const studentSessions=sessions.filter(row=>row.student_id===student.id && (!first || row.lesson_date>=first));
-    const used=first?studentSessions.filter(row=>attendance.get(row.id)===true).length:0;
-    const pending=first?studentSessions.filter(row=>attendance.has(row.id)&&attendance.get(row.id)===null).length:0;
-    const remaining=purchased.length*4-used;
-    const upcoming=studentSessions.filter(row=>row.lesson_date>=today && !attendance.has(row.id));
-    return {student,purchased,used,pending,remaining,nextLesson:upcoming[0]?.lesson_date ?? null,renewalLesson:upcoming[Math.max(remaining-1,0)]?.lesson_date ?? null};
+    const ordered=[...purchased].sort((a,b)=>a.starts_on.localeCompare(b.starts_on));
+    const studentSessions=sessions.filter(row=>row.student_id===student.id);
+    let cumulativeUsed=0;
+    let currentPackage:typeof purchased[number]|undefined;
+    let currentUsed=0;
+    for(let index=0;index<ordered.length;index++){
+      const pack=ordered[index];
+      const next=ordered[index+1]?.starts_on;
+      const usedInPack=studentSessions.filter(row=>row.lesson_date>=pack.starts_on&&(!next||row.lesson_date<next)&&attendance.get(row.id)===true).length;
+      cumulativeUsed+=usedInPack;
+      if(!currentPackage&&(usedInPack<4||index===ordered.length-1)){currentPackage=pack;currentUsed=usedInPack;}
+    }
+    const packStart=currentPackage?.starts_on;
+    const packEnd=packStart?ordered.find(item=>item.starts_on>packStart)?.starts_on:null;
+    const remaining=currentPackage?Math.max(0,4-currentUsed):0;
+    const packSessions=studentSessions.filter(row=>packStart&&row.lesson_date>=packStart&&(!packEnd||row.lesson_date<packEnd));
+    const pending=packSessions.filter(row=>attendance.has(row.id)&&attendance.get(row.id)===null).length;
+    const upcoming=packSessions.filter(row=>row.lesson_date>=today&&!attendance.has(row.id));
+    const awaitingDecision=pending>0;
+    const renewalLesson=remaining===1?upcoming[0]?.lesson_date??null:upcoming[Math.max(remaining-1,0)]?.lesson_date??null;
+    return {student,purchased,used:cumulativeUsed,currentUsed,pending,remaining,nextLesson:upcoming[0]?.lesson_date??null,renewalLesson,awaitingDecision};
   }).sort((a,b)=>(a.purchased.length?a.remaining:-1)-(b.purchased.length?b.remaining:-1)||a.student.name.localeCompare(b.student.name,'ko'));
   const received=packages.filter(row=>row.paid_on.startsWith(month)).reduce((sum,row)=>sum+Number(row.amount),0);
   return <section className={styles.block}>
@@ -35,9 +49,9 @@ export default async function PrivateReceipts({month}:{month:string}) {
       <div>결제 필요 · 잔여 0회 이하<strong>{rows.filter(row=>row.purchased.length>0&&row.remaining<=0).length}명</strong></div>
       <div>초기 결제 등록 필요<strong>{rows.filter(row=>!row.purchased.length).length}명</strong></div>
     </div>
-    {rows.map(({student,purchased,used,pending,remaining,nextLesson,renewalLesson})=><details key={student.id} open={!purchased.length||remaining<=1} style={{padding:12,borderBottom:'1px solid #eadde5'}}>
-      <summary><strong>{student.name}</strong> · {!purchased.length?'초기 결제 등록 필요':remaining<=0?'결제 필요':remaining===1?'다음 결제 준비':'이용 중'} · 잔여 {purchased.length?remaining:'—'}회</summary>
-      <p>확정 사용 {used}회 · 차감 결정 대기 {pending}건 · 다음 배정 수업 {nextLesson ?? '없음'}{remaining>0&&renewalLesson?` · 잔여 회차 기준 마지막 배정 ${renewalLesson}`:''}</p>
+    {rows.map(({student,purchased,used,currentUsed,pending,remaining,nextLesson,renewalLesson,awaitingDecision})=><details key={student.id} open={!purchased.length||remaining<=1||awaitingDecision} style={{padding:12,borderBottom:'1px solid #eadde5'}}>
+      <summary><strong>{student.name}</strong> · {!purchased.length?'초기 결제 등록 필요':remaining<=0?'결제 필요':remaining===1?'다음 결제 준비':'이용 중'} · {purchased.length?`총 ${used}회차 완료 · 이번 권 ${currentUsed}/4회 · 잔여 ${remaining}회`:'잔여 —'}</summary>
+      <p>차감 결정 대기 {pending}건 · 다음 배정 수업 {nextLesson ?? '없음'}{renewalLesson?` · 결제 예정 기준 수업 ${renewalLesson}`:''}</p>
       <form action={savePackage} className={styles.receiptFilters}>
         <input type="hidden" name="studentId" value={student.id}/>
         <label>이번 결제분 시작일<input type="date" name="startsOn" required/></label>

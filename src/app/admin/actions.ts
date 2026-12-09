@@ -346,6 +346,8 @@ export async function addCoachingStudent(_prev: string | null, form: FormData): 
 
   const gender = (String(form.get('gender') ?? 'female') as Gender);
   const contact = String(form.get('contact') ?? '').trim() || null;
+  const email = String(form.get('email') ?? '').trim().toLowerCase();
+  if (email.length > 254 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return '이메일 주소를 확인해 주세요.';
 
   const residence = String(form.get('residence') ?? '').trim();
   if (residence.length > 120) return '사는 곳은 120자 이내로 입력해주세요.';
@@ -394,7 +396,7 @@ export async function addCoachingStudent(_prev: string | null, form: FormData): 
 
   try {
     await createCoachingStudent({
-      id: studentId, photoPath, name, birthYear, gender, contact, residence: residence || null,
+      id: studentId, photoPath, name, birthYear, gender, contact, email: email || null, residence: residence || null,
       lessonPlan, homeroomTeacher, assistantTeacher, monthlyTuition, status, firstStartDate: firstStartDate || null,
       university: university || null, actingLevel: actingLevel || null,
       weeklySchedule, weeklyScheduleEffectiveOn,

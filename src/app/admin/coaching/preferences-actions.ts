@@ -9,6 +9,8 @@ export async function saveStudentPreferences(form: FormData) {
   const id = String(form.get('id') ?? '');
   const name = String(form.get('name') ?? '').trim();
   const contact = String(form.get('contact') ?? '').trim();
+  const email = String(form.get('email') ?? '').trim().toLowerCase();
+  if (email.length > 254 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new Error('이메일 주소를 확인해 주세요.');
   const residence = String(form.get('residence') ?? '').trim();
   const note = String(form.get('note') ?? '').trim();
   const plan = String(form.get('lessonPlan') ?? '');
@@ -36,7 +38,7 @@ export async function saveStudentPreferences(form: FormData) {
   const firstStartDate = String(form.get('firstStartDate') ?? '').trim();
   if (firstStartDate && !/^\d{4}-\d{2}-\d{2}$/.test(firstStartDate)) throw new Error('첫 시작일을 확인해 주세요.');
   const result = await db().from('coaching_students').update({
-    name, contact: contact || null, residence: residence || null, note: note || null,
+    name, contact: contact || null, email: email || null, residence: residence || null, note: note || null,
     birth_year: birthYear, gender, status, lesson_plan: plan || null,
     homeroom_teacher: teacher || null, assistant_teacher: assistantTeacher || null, first_start_date: firstStartDate || null, monthly_tuition: monthlyTuition,
     university: university || null, level: actingLevel || null,

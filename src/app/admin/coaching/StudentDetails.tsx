@@ -43,6 +43,7 @@ export default function StudentDetails({ student, account, consultations = [], p
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(175px,1fr))', gap:10 }}>
             <label style={fieldStyle}>이름<input className={styles.input} name="name" required defaultValue={student.name}/></label>
             <label style={fieldStyle}>연락처<input className={styles.input} name="contact" defaultValue={student.contact ?? ''}/></label>
+            <label style={fieldStyle}>이메일<input className={styles.input} name="email" type="email" maxLength={254} defaultValue={student.email ?? ''}/></label>
             <label style={fieldStyle}>출생년도<input className={styles.input} name="birthYear" type="number" defaultValue={student.birthYear ?? ''}/></label>
             <label style={fieldStyle}>성별<select className={styles.input} name="gender" defaultValue={student.gender}><option value="female">여성</option><option value="male">남성</option></select></label>
             <label style={fieldStyle}>사는 곳<input className={styles.input} name="residence" defaultValue={student.residence ?? ''}/></label>

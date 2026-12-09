@@ -36,7 +36,7 @@ export async function saveAttendance(f:FormData){
  const decision=value(f,'deduct',10);
  const deduct=['present','late'].includes(status)?true:status==='closure'?false:me.admin&&decision!==''?decision==='yes':null;
  if(me.admin&&['absent','canceled'].includes(status)&&deduct!==null&&!reason)throw new Error('차감 결정 사유를 입력해 주세요.');
- const old=await db().from('lesson_attendance').select('status,deduct').eq('session_id',lesson.id).maybeSingle();
+ const old=await db().from('lesson_attendance').select('status,deduct,reason').eq('session_id',lesson.id).maybeSingle();
  if(old.error)throw new Error('기존 출결을 확인하지 못했습니다.');
  if(!me.admin&&old.data&&['absent','canceled'].includes(old.data.status)&&old.data.deduct!==null)throw new Error('관리자가 차감을 결정한 출결은 관리자에게 정정을 요청해 주세요.');
  const makeup=value(f,'makeupFor',36);
@@ -46,7 +46,8 @@ export async function saveAttendance(f:FormData){
   const attendance=await db().from('lesson_attendance').select('deduct').eq('session_id',makeup).single();
   if(original.error||original.data.student_id!==lesson.student_id||attendance.error||attendance.data.deduct!==false)throw new Error('같은 학생의 미차감으로 확정된 수업만 보강에 연결할 수 있습니다.');
  }
- const r=await db().from('lesson_attendance').upsert({session_id:lesson.id,status,deduct,reason,makeup_for:makeup||null,updated_by:(me.admin?'admin:':'trainer:')+me.id,updated_at:new Date().toISOString()});
+ const savedReason=reason||(['absent','canceled'].includes(status)&&old.data?.status===status?old.data.reason:'');
+ const r=await db().from('lesson_attendance').upsert({session_id:lesson.id,status,deduct,reason:savedReason,makeup_for:makeup||null,updated_by:(me.admin?'admin:':'trainer:')+me.id,updated_at:new Date().toISOString()});
  if(r.error)throw new Error('출결을 저장하지 못했습니다. 보강 연결을 확인해 주세요.');refresh();
 }
 export async function savePackage(f:FormData){

@@ -44,7 +44,7 @@ export default async function Page({ params, searchParams }: {
   const [payments, spend, scheduleData, studentsData, revenueData, closuresData, expensesData, clearedData] = await Promise.all([
     needsPayments ? db().from('payments').select('paid_at, amount, currency, status').gte('paid_at', start+'T00:00:00+09:00').lt('paid_at', next+'T00:00:00+09:00').order('paid_at') : null,
     needsSpend ? db().from('marketing_spend_daily').select('spend_date, platform, spend').gte('spend_date', start).lt('spend_date', next).order('spend_date') : null,
-    section === 'schedule' ? db().from('lesson_sessions').select('id, lesson_date, start_time, end_time, teacher_name, student_id').gte('lesson_date', scheduleStart).lt('lesson_date', scheduleEnd).order('lesson_date') : null,
+    section === 'schedule' ? db().from('lesson_sessions').select('id, lesson_date, start_time, end_time, teacher_name, student_id, schedule_source, recurrence_key').gte('lesson_date', scheduleStart).lt('lesson_date', scheduleEnd).order('lesson_date') : null,
     section === 'schedule' ? db().from('coaching_students').select('id, name, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, first_start_date').eq('status', 'active').order('name').limit(5000) : null,
     (section === 'closing' || section === 'costs') ? db().from('lesson_sessions').select('id, lesson_date, student_id, tuition_amount, tuition_session_count, coaching_students(name, monthly_tuition, lesson_plan)').gte('lesson_date', start).lt('lesson_date', next).order('lesson_date').limit(10000) : null,
     section === 'schedule' ? db().from('schedule_period_closures').select('period_type, period_key').limit(2000) : null,
@@ -88,4 +88,3 @@ export default async function Page({ params, searchParams }: {
       {spend.data.map((s,i) => <tr key={i}><td>{s.spend_date}</td><td>{s.platform}</td><td>{Number(s.spend).toLocaleString('ko-KR')}</td></tr>)}</tbody></table> : <p>해당 월의 광고 집행 기록이 없습니다.</p>}</section>}
   </main>;
 }
-

@@ -664,6 +664,7 @@ export type CoachingStudentRow = {
   birthYear: number | null;
   gender: Gender;
   contact: string | null;
+  email: string | null;
   residence: string | null;
   school: string | null;
   university: string | null;
@@ -719,6 +720,7 @@ type CoachingStudentDbRow = {
   birth_year: number | null;
   gender: Gender;
   contact: string | null;
+  email: string | null;
   residence: string | null;
   school: string | null;
   university: string | null;
@@ -750,7 +752,7 @@ export async function listCoachingStudents(
   const client = db();
   let query = client
     .from('coaching_students')
-    .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, weekly_schedule_effective_on, monthly_tuition, first_start_date, photo_path', { count: 'exact' })
+    .select('id, name, birth_year, gender, contact, email, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, weekly_schedule_effective_on, monthly_tuition, first_start_date, photo_path', { count: 'exact' })
     ;
 
   if (filters.gender) query = query.eq('gender', filters.gender);
@@ -783,7 +785,7 @@ export async function listCoachingStudents(
         .order('name', { ascending: true }).order('id', { ascending: true })
         .range(0, end),
       client.from('coaching_students')
-        .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, weekly_schedule_effective_on, monthly_tuition, first_start_date, photo_path')
+        .select('id, name, birth_year, gender, contact, email, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, weekly_schedule_effective_on, monthly_tuition, first_start_date, photo_path')
         .neq('status', 'archived').is('birth_year', null)
         .ilike('name', `%${filters.query ?? ''}%`)
         .order('name', { ascending: true }).order('id', { ascending: true })
@@ -811,7 +813,7 @@ export async function listCoachingStudents(
     data = allMatches.slice(start, start + pageSize);
   } else {
     let batchQuery = client.from('coaching_students')
-      .select('id, name, birth_year, gender, contact, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, weekly_schedule_effective_on, monthly_tuition, first_start_date, photo_path')
+      .select('id, name, birth_year, gender, contact, email, residence, school, university, level, note, status, created_at, actor_id, lesson_plan, homeroom_teacher, assistant_teacher, preferred_slots, weekly_schedule, weekly_schedule_effective_on, monthly_tuition, first_start_date, photo_path')
       .neq('status', 'archived')
       .is('birth_year', null);
     if (filters.gender) batchQuery = batchQuery.eq('gender', filters.gender);
@@ -843,6 +845,7 @@ export async function listCoachingStudents(
       birthYear: r.birth_year,
       gender: r.gender as Gender,
       contact: r.contact,
+      email: r.email,
       residence: r.residence,
       school: r.school,
       university: r.university,
@@ -938,6 +941,7 @@ export async function createCoachingStudent(input: {
   birthYear: number | null;
   gender: Gender;
   contact: string | null;
+  email?: string | null;
   residence: string | null;
   university?: string | null;
   actingLevel?: string | null;
@@ -958,6 +962,7 @@ export async function createCoachingStudent(input: {
     birth_year: input.birthYear,
     gender: input.gender,
     contact: input.contact,
+    email: input.email ?? null,
     residence: input.residence,
     university: input.university ?? null,
     level: input.actingLevel ?? null,
