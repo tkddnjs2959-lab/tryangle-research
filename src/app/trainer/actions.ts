@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { signInTrainer, signOutTrainer, trainerIdentity, passwordHash, verifyTrainerPassword } from '@/lib/trainer-auth';
 import { db } from '@/lib/supabase';
 import { saveAttendance } from '@/app/learning/actions';
+import { validDate, uuid } from '@/lib/learning';
 
 export async function trainerLogin(form: FormData) {
   const id=String(form.get('loginId')??'').trim().toLowerCase();
@@ -65,4 +66,35 @@ export async function trainerChangePassword(form: FormData) {
   await client.from('trainer_sessions').update({ revoked_at: new Date().toISOString() }).eq('account_id', identity.id).is('revoked_at', null);
   await signOutTrainer();
   redirect('/trainer/login');
+}
+
+export async function trainerSaveConsultation(form: FormData) {
+  const identity = await trainerIdentity();
+  if (!identity) throw new Error('다시 로그인해 주세요.');
+  const studentId = String(form.get('studentId') ?? '');
+  const date = String(form.get('date') ?? '');
+  const time = String(form.get('time') ?? '');
+  const note = String(form.get('note') ?? '').trim();
+  const followUpDate = String(form.get('followUpDate') ?? '');
+  const nextAction = String(form.get('nextAction') ?? '').trim();
+  if (!uuid(studentId)) throw new Error('학생을 확인해 주세요.');
+  if (!validDate(date) || (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) || (followUpDate && !validDate(followUpDate))) throw new Error('상담 날짜와 시간을 확인해 주세요.');
+  if (!note || note.length > 3000 || nextAction.length > 500) throw new Error('상담 내용과 후속 조치를 확인해 주세요.');
+  const client = db();
+  const student = await client.from('coaching_students').select('id,status').eq('id', studentId).or(`homeroom_teacher.eq.${identity.teacherName},assistant_teacher.eq.${identity.teacherName}`).neq('status','archived').maybeSingle();
+  if (student.error || !student.data) throw new Error('담당 학생만 상담 내용을 기록할 수 있습니다.');
+  const result = await client.from('coaching_consultations').insert({
+    student_id: studentId,
+    consultation_date: date,
+    consultation_time: time || null,
+    status: 'done',
+    teacher: identity.teacherName,
+    note,
+    follow_up_date: followUpDate || null,
+    next_action: nextAction || null,
+  });
+  if (result.error) throw new Error('상담 내용을 저장하지 못했습니다.');
+  revalidatePath('/trainer');
+  revalidatePath('/admin/calendar');
+  revalidatePath('/admin/coaching');
 }

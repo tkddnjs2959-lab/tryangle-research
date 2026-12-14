@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { trainerIdentity } from '@/lib/trainer-auth';
 import { db } from '@/lib/supabase';
 import { ensureRecurringSchedule } from '@/lib/recurring-schedule';
-import { trainerLogout, trainerRecordTuition, trainerChangePassword } from './actions';
+import { trainerLogout, trainerRecordTuition, trainerChangePassword, trainerSaveConsultation } from './actions';
 import styles from '../admin/admin.module.css';
 import TrainerSchedule from './TrainerSchedule';
 import TrainerStudentPhotoManager from './TrainerStudentPhotoManager';
@@ -49,6 +49,8 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   const historyAttendance=historyIds.length?await client.from('lesson_attendance').select('session_id,status,deduct,reason').in('session_id',historyIds):null;
   if(historyAttendance?.error)throw new Error('학생 출결 이력을 불러오지 못했습니다.');
   const historyById=new Map((historyAttendance?.data??[]).map(a=>[a.session_id,a]));
+  const consultationsResult=selected?await client.from('coaching_consultations').select('id,consultation_date,consultation_time,status,teacher,note,follow_up_date,next_action').eq('student_id',selected.id).order('consultation_date',{ascending:false}).order('consultation_time',{ascending:false}).limit(100):null;
+  if(consultationsResult?.error)throw new Error('상담 기록을 불러오지 못했습니다.');
   const feedbackResult=historyIds.length?await client.from('lesson_feedback').select('session_id,body,published').in('session_id',historyIds):null;
   if(feedbackResult?.error)throw new Error('수업 피드백을 불러오지 못했습니다.');
   const feedbackById=new Map((feedbackResult?.data??[]).map(f=>[f.session_id,f]));
@@ -73,6 +75,18 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
         ].map(([label,value])=><div key={String(label)} style={{border:'1px solid #eadde5',padding:10,borderRadius:8}}><small>{label}</small><br/><strong>{value||'미입력'}</strong></div>)}</div>
         {selected.note&&<p style={{whiteSpace:'pre-wrap'}}>학생 메모: {selected.note}</p>}
         <section style={{marginTop:20,borderTop:'1px solid #f0e3eb',paddingTop:14}}><h4>수업·출결 이력</h4>{!historyResult?.data?.length&&<p>배정된 수업이 없습니다.</p>}{(historyResult?.data??[]).map((s,index)=>{const a=historyById.get(s.id);return <div key={s.id} style={{padding:'8px 0',borderBottom:'1px solid #eee'}}><strong>{(historyResult?.data??[]).length-index}회차 · {s.lesson_date} {s.start_time.slice(0,5)} · {s.teacher_name}</strong> · {a?(attendanceLabels[a.status]??a.status):'미기록'}{a?.reason&&<p>{a.reason}</p>}{s.teacher_name===me.teacherName&&<details><summary>수업 피드백</summary><form action={saveLessonFeedback} style={{display:'grid',gap:8}}><input type='hidden' name='sessionId' value={s.id}/><textarea name='body' defaultValue={feedbackById.get(s.id)?.body??''} maxLength={3000} rows={3} required/><label><input type='checkbox' name='published' defaultChecked={feedbackById.get(s.id)?.published??false}/> 학생에게 공개</label><button className={styles.btn}>피드백 저장</button></form></details>}</div>})}</section>
+        <section style={{marginTop:20,borderTop:'1px solid #f0e3eb',paddingTop:14}}><h4>상담 내용 기록</h4>
+          <form action={trainerSaveConsultation} style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:9,marginBottom:14}}>
+            <input type="hidden" name="studentId" value={selected.id}/>
+            <label>상담일<input className={styles.input} type="date" name="date" defaultValue={today()} required/></label>
+            <label>시간<input className={styles.input} type="time" name="time"/></label>
+            <label>다음 연락일<input className={styles.input} type="date" name="followUpDate"/></label>
+            <label style={{gridColumn:'1 / -1'}}>상담 내용<textarea className={styles.input} name="note" maxLength={3000} rows={4} required/></label>
+            <label style={{gridColumn:'1 / -1'}}>후속 조치<input className={styles.input} name="nextAction" maxLength={500}/></label>
+            <button className={styles.btn} type="submit">상담 내용 저장</button>
+          </form>
+          {(consultationsResult?.data??[]).length===0?<p>기록된 상담 내용이 없습니다.</p>:(consultationsResult?.data??[]).map(c=><article key={c.id} style={{padding:'10px 0',borderTop:'1px solid #eee'}}><strong>{c.consultation_date}{c.consultation_time?` ${c.consultation_time.slice(0,5)}`:''} · {c.teacher??'담당 미정'}</strong>{c.note&&<p style={{whiteSpace:'pre-wrap',margin:'6px 0'}}>{c.note}</p>}{c.next_action&&<small>후속 조치: {c.next_action}{c.follow_up_date?` (연락 예정 ${c.follow_up_date})`:''}</small>}</article>)}
+        </section>
       </article>}
     </section>}
     {tab==='receipts'&&<section className={styles.block}><h2>{month} 담당 학생 수납</h2><p>선생님은 수납 확인만 표시합니다. 납부일은 관리자가 입력한 값을 보여줍니다.</p><div style={{overflowX:'auto'}}><table className={styles.table}><thead><tr><th>학생</th><th>배정 타임</th><th>다음 납부일</th><th>관리자 입력 납부일</th><th>수납 확인</th></tr></thead><tbody>
