@@ -33,7 +33,7 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   const [ownedResult,sessionsResult,registrationsResult]=await Promise.all([
     client.from('coaching_students').select('id,name,contact,birth_year,gender,residence,status,lesson_plan,homeroom_teacher,assistant_teacher,photo_path,school,university,level,first_start_date,monthly_tuition,note').or(`homeroom_teacher.eq.${me.teacherName},assistant_teacher.eq.${me.teacherName}`).neq('status','archived').order('name').limit(5000),
     client.from('lesson_sessions').select('id,student_id,lesson_date,start_time,end_time,teacher_name,coaching_students(name,lesson_plan)').gte('lesson_date',scheduleStart).lt('lesson_date',scheduleEnd).order('lesson_date').order('start_time').limit(10000),
-    tab==='receipts'?client.from('coaching_monthly_registrations').select('id,student_id,paid_date,trainer_checked_at,deferral_requested_due_on,deferral_reason,deferral_status').in('service_month',[first,nextFirst]).limit(10000):null,
+    tab==='receipts'?client.from('coaching_monthly_registrations').select('id,student_id,service_month,paid_date,trainer_checked_at,deferral_requested_due_on,deferral_reason,deferral_status').in('service_month',[first,nextFirst]).limit(10000):null,
   ]);
   if (ownedResult.error || sessionsResult.error || registrationsResult?.error) throw new Error('트레이너 자료를 불러오지 못했습니다.');
   const owned=ownedResult.data??[];
