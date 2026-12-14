@@ -8,7 +8,7 @@ type Student = { id:string; name:string; status:string; lesson_plan:string|null;
 type Registration = { id:string; student_id:string; service_month:string; paid_date:string|null; lesson_plan:string|null; teacher:string|null; tuition:number|null; deferral_requested_due_on:string|null; deferral_reason:string|null; deferral_status:string|null };
 type Session = { student_id:string; lesson_date:string; teacher_name:string; tuition_amount:number|null; tuition_session_count:number|null };
 
-export default async function MonthlyManagement({month, section, query='', status='all', plan='all', teacher='all'}: {month:string; section:'receipts'|'closing'; query?:string; status?:string; plan?:string; teacher?:string}) {
+export default async function MonthlyManagement({month, section, query='', status='all', plan='all', teacher='all', dueFrom='', dueTo=''}: {month:string; section:'receipts'|'closing'; query?:string; status?:string; plan?:string; teacher?:string; dueFrom?:string; dueTo?:string}) {
   const year=Number(month.slice(0,4));
   const end = new Date(Date.UTC(year+1,0,1)).toISOString().slice(0,10);
   const from = new Date(Date.UTC(year-1,11,1)).toISOString().slice(0,10);
@@ -32,22 +32,29 @@ export default async function MonthlyManagement({month, section, query='', statu
     const rowTeacher=reg?.teacher ?? student.homeroom_teacher ?? '미배정';
     const rowPlan=reg?.lesson_plan ?? student.lesson_plan ?? '';
     const rowStatus=tuition == null ? 'unset' : reg?.paid_date ? 'paid' : 'unpaid';
-    return {student,reg,count,tuition,rowTeacher,rowPlan,rowStatus};
+    const dueOn=reg?.deferral_status==='approved'&&reg.deferral_requested_due_on?reg.deferral_requested_due_on:new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1,0)).toISOString().slice(0,10);
+    return {student,reg,count,tuition,rowTeacher,rowPlan,rowStatus,dueOn};
   });
   const validStatuses=['all','unpaid','paid','unset','no-session'];
   const selectedStatus=validStatuses.includes(status) ? status : 'all';
   const selectedPlan=plan==='all'||Object.hasOwn(plans,plan) ? plan : 'all';
   const safeQuery=query.trim().slice(0,100).toLocaleLowerCase('ko-KR');
   const teacherOptions=[...new Set(rows.map(row=>row.rowTeacher))].sort((a,b)=>a.localeCompare(b,'ko'));
+  const validDateFilter=(value:string)=>/^20\d{2}-\d{2}-\d{2}$/.test(value);
+  const safeDueFrom=validDateFilter(dueFrom)?dueFrom:'';
+  const safeDueTo=validDateFilter(dueTo)?dueTo:'';
+  const validDateFilter=(value:string)=>/^20\\d{2}-\\d{2}-\\d{2}$/.test(value);
+  const safeDueFrom=validDateFilter(dueFrom)?dueFrom:'';
+  const safeDueTo=validDateFilter(dueTo)?dueTo:'';
   const filteredRows=rows.filter(row=>
     (!safeQuery||row.student.name.toLocaleLowerCase('ko-KR').includes(safeQuery)) &&
     (selectedStatus==='all'||(selectedStatus==='no-session'?row.count===0:row.rowStatus===selectedStatus)) &&
     (selectedPlan==='all'||row.rowPlan===selectedPlan) &&
-    (teacher==='all'||row.rowTeacher===teacher)
+    (teacher==='all'||row.rowTeacher===teacher) &&
+    (!safeDueFrom||row.dueOn>=safeDueFrom) && (!safeDueTo||row.dueOn<=safeDueTo)
   ).sort((a,b)=>{
     const rank=(value:string)=>value==='unpaid'?0:value==='unset'?1:2;
-    const due=(row:typeof rows[number])=>row.rowStatus==='unpaid'?row.tuition??0:0;
-    return rank(a.rowStatus)-rank(b.rowStatus)||due(b)-due(a)||a.student.name.localeCompare(b.student.name,'ko');
+    return rank(a.rowStatus)-rank(b.rowStatus)||(a.rowStatus==='unpaid'?a.dueOn.localeCompare(b.dueOn):0)||a.student.name.localeCompare(b.student.name,'ko');
   });
   const billing=rows.reduce((sum,row)=>sum+(row.tuition??0),0);
   const received=rows.reduce((sum,row)=>sum+(row.reg?.paid_date?row.tuition??0:0),0);
@@ -91,13 +98,15 @@ export default async function MonthlyManagement({month, section, query='', statu
       <label>상태<select name="status" defaultValue={selectedStatus}><option value="all">전체</option><option value="unpaid">미납</option><option value="paid">납부 완료</option><option value="unset">청구액 미설정</option><option value="no-session">수업 배정 없음</option></select></label>
       <label>수강 구분<select name="plan" defaultValue={selectedPlan}><option value="all">전체</option>{Object.entries(plans).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
       <label>담임<select name="teacher" defaultValue={teacher}><option value="all">전체</option>{teacherOptions.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
+      <label>납부 예정일 시작<input type="date" name="dueFrom" defaultValue={safeDueFrom}/></label>
+      <label>납부 예정일 종료<input type="date" name="dueTo" defaultValue={safeDueTo}/></label>
       <button className={styles.btn} type="submit">적용</button><span>{filteredRows.length}명 / 전체 {rows.length}명</span>
     </form>
     <div className={styles.receiptTableWrap}><table className={styles.table}><thead><tr><th>학생</th><th>수강 구분</th><th>담임</th><th>청구액</th><th>배정</th><th>납부 예정일</th><th>미수</th><th>실제 납부일</th><th>연기 요청·처리</th><th>상태</th></tr></thead><tbody>
-      {filteredRows.map(({student:s,reg,count,tuition,rowTeacher,rowPlan,rowStatus})=>{const due=rowStatus==='unpaid'?tuition??0:0; const label=rowStatus==='paid'?'납부 완료':rowStatus==='unset'?'청구액 미설정':'미납'; return <tr key={s.id}>
+      {filteredRows.map(({student:s,reg,count,tuition,rowTeacher,rowPlan,rowStatus,dueOn})=>{const due=rowStatus==='unpaid'?tuition??0:0; const overdue=rowStatus==='unpaid'&&dueOn<today; const dueSoon=rowStatus==='unpaid'&&!overdue&&dueOn<=new Date(Date.now()+7*86400000).toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}); const label=rowStatus==='paid'?'납부 완료':rowStatus==='unset'?'청구액 미설정':overdue?'기한 초과':'미납'; return <tr key={s.id} style={overdue?{background:'#fff0f0',color:'#a61b1b'}:dueSoon?{background:'#fff8e8'}:undefined}>
         <td><strong>{s.name}</strong><small className={styles.receiptMeta}>{registration(s.id,last)?.paid_date?'재등록':registrations.some(r=>r.student_id===s.id&&r.paid_date&&r.service_month<month+'-01')?'복귀':'신규'}</small></td>
         <td>{plans[rowPlan]??'미설정'}</td><td>{rowTeacher}</td><td>{tuition?.toLocaleString('ko-KR')??'미설정'}</td><td>{count}타임</td>
-        <td>{reg?.deferral_status==='approved'&&reg.deferral_requested_due_on?reg.deferral_requested_due_on:new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1,0)).toISOString().slice(0,10)}</td>
+        <td><strong>{dueOn}</strong>{overdue&&<small style={{display:'block',color:'#b42318',fontWeight:700}}>기한 지남</small>}{dueSoon&&<small style={{display:'block',color:'#9a6700',fontWeight:700}}>7일 이내</small>}</td>
         <td className={due?styles.danger:undefined}>{due?due.toLocaleString('ko-KR')+'원':'—'}</td>
         <td><form action={recordTuition} className={styles.receiptDateForm}><input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={month}/><input aria-label={s.name+' 납부일'} type="date" name="paidDate" defaultValue={reg?.paid_date??''}/><button type="submit">저장</button></form></td>
         <td>{reg?.deferral_status==='pending'?<><p>요청 {reg.deferral_requested_due_on}<br/>{reg.deferral_reason}</p><form action={decideMonthlyDeferral} style={{display:'flex',gap:4}}><input type='hidden' name='registrationId' value={reg.id}/><button name='decision' value='approved'>승인</button><button name='decision' value='rejected'>반려</button></form></>:reg?.deferral_status==='approved'?`승인 · ${reg.deferral_requested_due_on}`:reg?.deferral_status==='rejected'?'반려':'—'}</td>
