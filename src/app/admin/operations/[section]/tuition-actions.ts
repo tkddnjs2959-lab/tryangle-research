@@ -26,3 +26,15 @@ export async function recordTuition(form: FormData) {
   revalidatePath('/admin/operations/receipts');
   revalidatePath('/admin/operations/closing');
 }
+
+
+export async function decideMonthlyDeferral(form: FormData) {
+  const identity=await currentAdminIdentity();
+  if(!identity||!['owner','admin'].includes(identity.role))throw new Error('대표 또는 관리자 권한이 필요합니다.');
+  const id=String(form.get('registrationId')??'');
+  const decision=String(form.get('decision')??'');
+  if(!/^[0-9a-f-]{36}$/i.test(id)||!['approved','rejected'].includes(decision))throw new Error('연기 요청을 확인해 주세요.');
+  const result=await db().from('coaching_monthly_registrations').update({deferral_status:decision,deferral_decided_at:new Date().toISOString(),deferral_decided_by:identity.accountId,updated_at:new Date().toISOString()}).eq('id',id).eq('deferral_status','pending');
+  if(result.error)throw new Error('연기 요청 처리를 저장하지 못했습니다.');
+  revalidatePath('/admin/operations/receipts'); revalidatePath('/trainer');
+}

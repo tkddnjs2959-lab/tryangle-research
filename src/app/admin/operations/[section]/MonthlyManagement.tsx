@@ -1,11 +1,11 @@
 import { db } from '@/lib/supabase';
 import Link from 'next/link';
-import { recordTuition } from './tuition-actions';
+import { decideMonthlyDeferral, recordTuition } from './tuition-actions';
 import styles from '../../admin.module.css';
 
 const plans: Record<string,string> = {one_lead:'1:1 대표',one_team:'1:1 소속',pair_once:'2:1 주 1회',pair_twice:'2:1 주 2회'};
 type Student = { id:string; name:string; status:string; lesson_plan:string|null; homeroom_teacher:string|null; monthly_tuition:number|null };
-type Registration = { student_id:string; service_month:string; paid_date:string|null; lesson_plan:string|null; teacher:string|null; tuition:number|null };
+type Registration = { id:string; student_id:string; service_month:string; paid_date:string|null; lesson_plan:string|null; teacher:string|null; tuition:number|null; deferral_requested_due_on:string|null; deferral_reason:string|null; deferral_status:string|null };
 type Session = { student_id:string; lesson_date:string; teacher_name:string; tuition_amount:number|null; tuition_session_count:number|null };
 
 export default async function MonthlyManagement({month, section, query='', status='all', plan='all', teacher='all'}: {month:string; section:'receipts'|'closing'; query?:string; status?:string; plan?:string; teacher?:string}) {
@@ -14,7 +14,7 @@ export default async function MonthlyManagement({month, section, query='', statu
   const from = new Date(Date.UTC(year-1,11,1)).toISOString().slice(0,10);
   const [studentsResult, registrationsResult, sessionsResult] = await Promise.all([
     db().from('coaching_students').select('id,name,status,lesson_plan,homeroom_teacher,monthly_tuition').order('name').limit(10000),
-    db().from('coaching_monthly_registrations').select('student_id,service_month,paid_date,lesson_plan,teacher,tuition').lt('service_month',end).limit(10000),
+    db().from('coaching_monthly_registrations').select('id,student_id,service_month,paid_date,lesson_plan,teacher,tuition,deferral_requested_due_on,deferral_reason,deferral_status').lt('service_month',end).limit(10000),
     db().from('lesson_sessions').select('student_id,lesson_date,teacher_name,tuition_amount,tuition_session_count').gte('lesson_date',from).lt('lesson_date',end).limit(10000),
   ]);
   if (studentsResult.error || registrationsResult.error || sessionsResult.error) throw new Error('월별 관리 정보를 불러오지 못했습니다.');
@@ -77,7 +77,7 @@ export default async function MonthlyManagement({month, section, query='', statu
   if (section === 'receipts') return <section className={styles.block}>
     <h2 className={styles.blockTitle}>2:1 월별 수납 관리</h2>
     <p>2:1은 월별 정액입니다. 수업·출결 횟수와 관계없이 월 수강료를 청구합니다. <Link href={`/admin/operations/receipts?month=${month}&tab=one`}>1:1 결제 관리</Link></p>
-    <p className={styles.blockHint}>미납이 큰 학생부터 표시합니다. 납부일을 저장하면 해당 월 전액 수납으로 기록됩니다.</p>
+    <p className={styles.blockHint}>2:1 월 수강료는 서비스 월이 시작되기 전 달의 마지막 날까지 납부합니다. 트레이너의 납부 연기는 대표/관리자 승인 후 반영됩니다.</p>
     <div className={styles.metrics}>
       <div>청구 합계<strong>{billing.toLocaleString('ko-KR')}원</strong></div>
       <div>입금 합계<strong>{received.toLocaleString('ko-KR')}원</strong></div>
@@ -93,12 +93,14 @@ export default async function MonthlyManagement({month, section, query='', statu
       <label>담임<select name="teacher" defaultValue={teacher}><option value="all">전체</option>{teacherOptions.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
       <button className={styles.btn} type="submit">적용</button><span>{filteredRows.length}명 / 전체 {rows.length}명</span>
     </form>
-    <div className={styles.receiptTableWrap}><table className={styles.table}><thead><tr><th>학생</th><th>수강 구분</th><th>담임</th><th>청구액</th><th>배정</th><th>미수</th><th>납부일</th><th>상태</th></tr></thead><tbody>
+    <div className={styles.receiptTableWrap}><table className={styles.table}><thead><tr><th>학생</th><th>수강 구분</th><th>담임</th><th>청구액</th><th>배정</th><th>납부 예정일</th><th>미수</th><th>실제 납부일</th><th>연기 요청·처리</th><th>상태</th></tr></thead><tbody>
       {filteredRows.map(({student:s,reg,count,tuition,rowTeacher,rowPlan,rowStatus})=>{const due=rowStatus==='unpaid'?tuition??0:0; const label=rowStatus==='paid'?'납부 완료':rowStatus==='unset'?'청구액 미설정':'미납'; return <tr key={s.id}>
         <td><strong>{s.name}</strong><small className={styles.receiptMeta}>{registration(s.id,last)?.paid_date?'재등록':registrations.some(r=>r.student_id===s.id&&r.paid_date&&r.service_month<month+'-01')?'복귀':'신규'}</small></td>
         <td>{plans[rowPlan]??'미설정'}</td><td>{rowTeacher}</td><td>{tuition?.toLocaleString('ko-KR')??'미설정'}</td><td>{count}타임</td>
+        <td>{reg?.deferral_status==='approved'&&reg.deferral_requested_due_on?reg.deferral_requested_due_on:new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1,0)).toISOString().slice(0,10)}</td>
         <td className={due?styles.danger:undefined}>{due?due.toLocaleString('ko-KR')+'원':'—'}</td>
         <td><form action={recordTuition} className={styles.receiptDateForm}><input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={month}/><input aria-label={s.name+' 납부일'} type="date" name="paidDate" defaultValue={reg?.paid_date??''}/><button type="submit">저장</button></form></td>
+        <td>{reg?.deferral_status==='pending'?<><p>요청 {reg.deferral_requested_due_on}<br/>{reg.deferral_reason}</p><form action={decideMonthlyDeferral} style={{display:'flex',gap:4}}><input type='hidden' name='registrationId' value={reg.id}/><button name='decision' value='approved'>승인</button><button name='decision' value='rejected'>반려</button></form></>:reg?.deferral_status==='approved'?`승인 · ${reg.deferral_requested_due_on}`:reg?.deferral_status==='rejected'?'반려':'—'}</td>
         <td><span className={rowStatus==='unpaid'?styles.danger:undefined}>{label}</span>{count===0&&<small className={styles.receiptMeta}>배정 없음</small>}</td>
       </tr>;})}
     </tbody></table></div>
