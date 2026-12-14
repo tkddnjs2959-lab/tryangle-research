@@ -43,9 +43,6 @@ export default async function MonthlyManagement({month, section, query='', statu
   const validDateFilter=(value:string)=>/^20\d{2}-\d{2}-\d{2}$/.test(value);
   const safeDueFrom=validDateFilter(dueFrom)?dueFrom:'';
   const safeDueTo=validDateFilter(dueTo)?dueTo:'';
-  const validDateFilter=(value:string)=>/^20\\d{2}-\\d{2}-\\d{2}$/.test(value);
-  const safeDueFrom=validDateFilter(dueFrom)?dueFrom:'';
-  const safeDueTo=validDateFilter(dueTo)?dueTo:'';
   const filteredRows=rows.filter(row=>
     (!safeQuery||row.student.name.toLocaleLowerCase('ko-KR').includes(safeQuery)) &&
     (selectedStatus==='all'||(selectedStatus==='no-session'?row.count===0:row.rowStatus===selectedStatus)) &&
