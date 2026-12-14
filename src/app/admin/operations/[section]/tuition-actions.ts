@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 
 export async function recordTuition(form: FormData) {
   const identity=await currentAdminIdentity();
-  if (!identity || !['owner','admin'].includes(identity.role)) throw new Error('관리자 권한이 필요합니다.');
+  if (!identity || identity.role!=='owner') throw new Error('관리자 권한이 필요합니다.');
   const id = String(form.get('studentId') ?? '');
   const month = String(form.get('month') ?? '');
   const paidDate = String(form.get('paidDate') ?? '');
@@ -30,7 +30,7 @@ export async function recordTuition(form: FormData) {
 
 export async function decideMonthlyDeferral(form: FormData) {
   const identity=await currentAdminIdentity();
-  if(!identity||!['owner','admin'].includes(identity.role))throw new Error('대표 또는 관리자 권한이 필요합니다.');
+  if(!identity||!['owner','admin'].includes(identity.role))throw new Error('대표 계정 권한이 필요합니다.');
   const id=String(form.get('registrationId')??'');
   const decision=String(form.get('decision')??'');
   if(!/^[0-9a-f-]{36}$/i.test(id)||!['approved','rejected'].includes(decision))throw new Error('연기 요청을 확인해 주세요.');
