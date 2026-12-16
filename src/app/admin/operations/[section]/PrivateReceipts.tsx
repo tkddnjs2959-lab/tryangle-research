@@ -1,4 +1,5 @@
 import { db } from '@/lib/supabase';
+import Link from 'next/link';
 import { savePackage } from '@/app/learning/actions';
 import styles from '../../admin.module.css';
 
@@ -17,10 +18,10 @@ function nextPrivateDue(first:string|null, latestStart:string|undefined) {
   return shiftMonthDate(first,cycle,-1);
 }
 
-export default async function PrivateReceipts({month}:{month:string}) {
+export default async function PrivateReceipts({month,query='',status='all',plan='all',teacher='all',dueFrom='',dueTo=''}:{month:string;query?:string;status?:string;plan?:string;teacher?:string;dueFrom?:string;dueTo?:string}) {
   const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'}).format(new Date());
   const [studentsResult, packagesResult, sessionsResult, attendanceResult] = await Promise.all([
-    db().from('coaching_students').select('id,name,lesson_plan,monthly_tuition,first_start_date').eq('status','active').in('lesson_plan',['one_lead','one_team']).order('name').limit(10000),
+    db().from('coaching_students').select('id,name,lesson_plan,monthly_tuition,first_start_date,homeroom_teacher').eq('status','active').in('lesson_plan',['one_lead','one_team']).order('name').limit(10000),
     db().from('lesson_packages').select('id,student_id,starts_on,paid_on,amount').order('starts_on').limit(10000),
     db().from('lesson_sessions').select('id,student_id,lesson_date,start_time').order('lesson_date').limit(10000),
     db().from('lesson_attendance').select('session_id,deduct').limit(10000),
@@ -60,6 +61,28 @@ export default async function PrivateReceipts({month}:{month:string}) {
     const rank=(value:string)=>value==='overdue'?0:value==='soon'?1:value==='normal'?2:3;
     return rank(a.urgency)-rank(b.urgency)||(a.dueOn??'').localeCompare(b.dueOn??'')||a.student.name.localeCompare(b.student.name,'ko');
   });
+  const validStatuses=['all','overdue','soon','payment','initial','pending','active','missing-date'];
+  const selectedStatus=validStatuses.includes(status)?status:'all';
+  const selectedPlan=['one_lead','one_team'].includes(plan)?plan:'all';
+  const teachers=[...new Set(students.map(student=>student.homeroom_teacher).filter((name):name is string=>Boolean(name)))].sort((a,b)=>a.localeCompare(b,'ko'));
+  const selectedTeacher=teachers.includes(teacher)?teacher:'all';
+  const search=query.trim().slice(0,100).toLocaleLowerCase('ko-KR');
+  const dateFilter=(value:string)=>/^20\d{2}-\d{2}-\d{2}$/.test(value)?value:'';
+  const from=dateFilter(dueFrom), to=dateFilter(dueTo);
+  const filtered=rows.filter(row=>{
+    const matchesStatus=selectedStatus==='all'
+      ||(selectedStatus==='overdue'&&row.urgency==='overdue')
+      ||(selectedStatus==='soon'&&row.urgency==='soon')
+      ||(selectedStatus==='payment'&&row.purchased.length>0&&row.remaining<=0)
+      ||(selectedStatus==='initial'&&!row.purchased.length)
+      ||(selectedStatus==='pending'&&row.awaitingDecision)
+      ||(selectedStatus==='active'&&row.purchased.length>0&&row.remaining>1)
+      ||(selectedStatus==='missing-date'&&!row.dueOn);
+    return (!search||row.student.name.toLocaleLowerCase('ko-KR').includes(search))
+      &&(selectedPlan==='all'||row.student.lesson_plan===selectedPlan)
+      &&(selectedTeacher==='all'||row.student.homeroom_teacher===selectedTeacher)
+      &&matchesStatus&&(!from||Boolean(row.dueOn&&row.dueOn>=from))&&(!to||Boolean(row.dueOn&&row.dueOn<=to));
+  });
   const received=packages.filter(row=>row.paid_on.startsWith(month)).reduce((sum,row)=>sum+Number(row.amount),0);
   return <section className={styles.block}>
     <h2 className={styles.blockTitle}>1:1 · 4회 결제 관리</h2>
@@ -72,7 +95,25 @@ export default async function PrivateReceipts({month}:{month:string}) {
       <div>결제 필요 · 잔여 0회 이하<strong>{rows.filter(row=>row.purchased.length>0&&row.remaining<=0).length}명</strong></div>
       <div>초기 결제 등록 필요<strong>{rows.filter(row=>!row.purchased.length).length}명</strong></div>
     </div>
-    {rows.map(({student,purchased,used,currentUsed,pending,remaining,nextLesson,renewalLesson,awaitingDecision,dueOn,urgency})=><details key={student.id} open={urgency==='overdue'||urgency==='soon'||!purchased.length||remaining<=1||awaitingDecision} style={{padding:12,borderBottom:'1px solid #eadde5',background:urgency==='overdue'?'#fff0f0':urgency==='soon'?'#fff8e8':undefined,color:urgency==='overdue'?'#a61b1b':undefined}}>
+    <form className={styles.receiptFilters} method="get" action="/admin/operations/receipts">
+      <input type="hidden" name="tab" value="one"/>
+      <input type="hidden" name="month" value={month}/>
+      <label>학생 검색<input type="search" name="q" maxLength={100} placeholder="학생 이름" defaultValue={query}/></label>
+      <label>상태<select name="status" defaultValue={selectedStatus}>
+        <option value="all">전체</option><option value="overdue">기한 초과</option><option value="soon">7일 이내</option>
+        <option value="payment">결제 필요 · 잔여 0회</option><option value="initial">초기 결제 미등록</option>
+        <option value="pending">차감 결정 대기</option><option value="active">이용 중 · 잔여 2회 이상</option><option value="missing-date">첫 수업일 미등록</option>
+      </select></label>
+      <label>수강 구분<select name="plan" defaultValue={selectedPlan}><option value="all">전체</option><option value="one_lead">1:1 대표</option><option value="one_team">1:1 소속</option></select></label>
+      <label>담당 선생님<select name="teacher" defaultValue={selectedTeacher}><option value="all">전체</option>{teachers.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
+      <label>납부 예정일 시작<input type="date" name="dueFrom" defaultValue={from}/></label>
+      <label>납부 예정일 종료<input type="date" name="dueTo" defaultValue={to}/></label>
+      <button className={styles.btn} type="submit">적용</button>
+      <Link href={`/admin/operations/receipts?month=${month}&tab=one`}>초기화</Link>
+      <span>{filtered.length}명 / 전체 {rows.length}명</span>
+    </form>
+    {!filtered.length&&<p>조건에 맞는 학생이 없습니다.</p>}
+    {filtered.map(({student,purchased,used,currentUsed,pending,remaining,nextLesson,renewalLesson,awaitingDecision,dueOn,urgency})=><details key={student.id} open={urgency==='overdue'||urgency==='soon'||!purchased.length||remaining<=1||awaitingDecision} style={{padding:12,borderBottom:'1px solid #eadde5',background:urgency==='overdue'?'#fff0f0':urgency==='soon'?'#fff8e8':undefined,color:urgency==='overdue'?'#a61b1b':undefined}}>
       <summary><strong>{student.name}</strong> · <strong style={{color:urgency==='overdue'?'#b42318':urgency==='soon'?'#9a6700':undefined}}>{dueOn?('납부 예정 '+dueOn):'첫 수업일 미등록'}{urgency==='overdue'?' · 기한 초과':urgency==='soon'?' · 7일 이내':''}</strong> · {!purchased.length?'초기 결제 등록 필요':remaining<=0?'결제 필요':remaining===1?'다음 결제 준비':'이용 중'} · {purchased.length?`총 ${used}회차 완료 · 이번 권 ${currentUsed}/4회 · 잔여 ${remaining}회`:'잔여 —'}</summary>
       <p>첫 수업일 {student.first_start_date??'미등록'} · 차감 결정 대기 {pending}건 · 다음 배정 수업 {nextLesson ?? '없음'}</p>
       <form action={savePackage} className={styles.receiptFilters}>
