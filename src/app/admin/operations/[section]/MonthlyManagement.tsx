@@ -14,6 +14,7 @@ type Registration = { id:string; student_id:string; service_month:string; paid_d
 type Session = { student_id:string; lesson_date:string; teacher_name:string; tuition_amount:number|null; tuition_session_count:number|null };
 
 export default async function MonthlyManagement({month, section, query='', status='all', plan='all', teacher='all', dueFrom='', dueTo='', canApprove=false}: {month:string; section:'receipts'|'closing'; query?:string; status?:string; plan?:string; teacher?:string; dueFrom?:string; dueTo?:string; canApprove?:boolean}) {
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
   const year=Number(month.slice(0,4));
   const end = new Date(Date.UTC(year+1,0,1)).toISOString().slice(0,10);
   const from = new Date(Date.UTC(year-1,11,1)).toISOString().slice(0,10);
@@ -84,7 +85,7 @@ export default async function MonthlyManagement({month, section, query='', statu
   const paid = registrations.filter(r => r.paid_date);
   const average = (ids:string[], teacher?:string) => ids.length ? (ids.reduce((sum,id) => sum + paid.filter(r => r.student_id === id && (!teacher || r.teacher === teacher)).length,0)/ids.length).toFixed(1) : '0.0';
   const months = Array.from({length:12},(_,i) => new Date(Date.UTC(year,i,1)).toISOString().slice(0,7));
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+
   const totals = months.map(m => sessions.filter(s => s.lesson_date.startsWith(m)).reduce((sum, s) => {
     const student = students.find(x => x.id === s.student_id);
     const amount = s.tuition_amount ?? student?.monthly_tuition;
