@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
 import { uuid } from '@/lib/learning';
+import { loadPrivatePaymentSchedule } from '@/lib/private-payment-server';
 import { monthlyDueForMonth, monthlyStartForStudent } from '@/lib/monthly-tuition';
 export const dynamic='force-dynamic';
 const labels:Record<string,string>={present:'출석',late:'지각',absent:'결석',canceled:'취소',closure:'학원 휴강'};
@@ -26,7 +27,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
  if(['one_lead','one_team'].includes(student.data.lesson_plan??'')){
   const packages=await db().from('lesson_packages').select('starts_on,paid_on').eq('student_id',id).order('starts_on',{ascending:true}).limit(500);
   if(packages.error)return NextResponse.json({error:'수강권 조회 실패'},{status:500});
-  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
   let totalUsed=0,usedInCurrent=0,currentIndex=-1;
   for(let i=0;i<(packages.data??[]).length;i++){
    const pack=packages.data![i],next=packages.data![i+1]?.starts_on;
@@ -40,10 +41,11 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   const nextStart=current?packages.data?.[currentIndex+1]?.starts_on:undefined;
   const remaining=current?Math.max(0,4-usedInCurrent):0;
   const upcoming=(sessions.data??[]).filter(s=>current&&s.lesson_date>=current.starts_on&&(!nextStart||s.lesson_date<nextStart)&&s.lesson_date>=today&&!byId.has(s.id)).reverse();
-  const nextDue=remaining===1?upcoming[0]?.lesson_date:upcoming[Math.max(remaining-1,0)]?.lesson_date;
-  payment={kind:'private',label:current?remaining<=1?'다음 결제 예정':'이용 중':'수강권 미등록',detail:current?`총 ${totalUsed}회차 완료 · 현재 권 ${usedInCurrent}/4회 · 잔여 ${remaining}회 · 다음 결제 대상 수업 ${nextDue??'시간표 미배정'} · 최근 결제 ${current.paid_on}`:'관리자가 4회 수강권을 등록해 주세요.'};
+  const schedule=await loadPrivatePaymentSchedule(id,student.data.first_start_date);
+  const nextDue=schedule.effectiveDue;
+  payment={kind:'private',label:current?remaining<=1?'다음 결제 예정':'이용 중':'수강권 미등록',detail:current?`총 ${totalUsed}회차 완료 · 현재 권 ${usedInCurrent}/4회 · 잔여 ${remaining}회 · 다음 납부 예정일 ${nextDue??'4회차 일정 미확인'} · 최근 결제 ${current.paid_on}`:'관리자가 4회 수강권을 등록해 주세요.'};
  }else if(['pair_once','pair_twice'].includes(student.data.lesson_plan??'')){
-  const month=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit'}).format(new Date());
+  const month=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()).slice(0,7);
   const registration=await db().from('coaching_monthly_registrations').select('paid_date').eq('student_id',id).eq('service_month',`${month}-01`).maybeSingle();
   if(registration.error)return NextResponse.json({error:'월 수납 조회 실패'},{status:500});
   const nextMonth=new Date(`${month}-01T00:00:00Z`);nextMonth.setUTCMonth(nextMonth.getUTCMonth()+1);

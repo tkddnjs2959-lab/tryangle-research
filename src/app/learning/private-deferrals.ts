@@ -1,10 +1,9 @@
 'use server';
-import { getRecurringTuitionDue } from '@/lib/tuition-recurring-server';
+import { loadPrivatePaymentSchedule } from '@/lib/private-payment-server';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/supabase';
 import { requireLearning, validDate, uuid } from '@/lib/learning';
 import { currentAdminIdentity } from '@/lib/admin-auth';
-import { nextPrivateDue, privateCycle } from '@/lib/private-tuition';
 
 function refresh(){
   revalidatePath('/admin/operations/receipts');
@@ -21,9 +20,9 @@ export async function requestPrivateDeferral(form:FormData){
   const client=db();
   const student=await client.from('coaching_students').select('id,lesson_plan,first_start_date,homeroom_teacher,assistant_teacher').eq('id',studentId).single();
   if(student.error||!student.data||!['one_lead','one_team'].includes(student.data.lesson_plan)||(!me.admin&&![student.data.homeroom_teacher,student.data.assistant_teacher].includes(me.teacher)))throw new Error('담당 1:1 학생만 요청할 수 있습니다.');
-  const latest=await client.from('lesson_packages').select('starts_on').eq('student_id',studentId).order('starts_on',{ascending:false}).limit(1).maybeSingle();
-  if(latest.error||privateCycle(student.data.first_start_date,latest.data?.starts_on)!==due)throw new Error('납부 예정일이 변경되었습니다. 다시 조회해 주세요.');
-  const effective=await getRecurringTuitionDue(studentId,'private',due,nextPrivateDue(student.data.first_start_date,latest.data?.starts_on));
+  const schedule=await loadPrivatePaymentSchedule(studentId,student.data.first_start_date);
+  if(schedule.cycle!==due)throw new Error('납부 예정일이 변경되었습니다. 다시 조회해 주세요.');
+  const effective=schedule.effectiveDue;
   const admin=await currentAdminIdentity();
   const owner=admin?.role==='owner';
   const existing=await client.from('private_tuition_deferrals').select('id,status,original_due_on').eq('student_id',studentId).eq('due_on',due).maybeSingle();
