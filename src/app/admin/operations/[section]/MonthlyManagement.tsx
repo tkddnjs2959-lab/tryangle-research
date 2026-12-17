@@ -1,11 +1,12 @@
 import { db } from '@/lib/supabase';
+import { monthlyDueForMonth } from '@/lib/monthly-tuition';
 import Link from 'next/link';
 import ReceiptHistory from './ReceiptHistory';
 import { approveMonthlyDeferralDirect, decideMonthlyDeferral, recordTuition } from './tuition-actions';
 import styles from '../../admin.module.css';
 
 const plans: Record<string,string> = {one_lead:'1:1 대표',one_team:'1:1 소속',pair_once:'2:1 주 1회',pair_twice:'2:1 주 2회'};
-type Student = { id:string; name:string; status:string; lesson_plan:string|null; homeroom_teacher:string|null; monthly_tuition:number|null };
+type Student = { id:string; name:string; status:string; lesson_plan:string|null; homeroom_teacher:string|null; monthly_tuition:number|null; first_start_date:string|null };
 type Registration = { id:string; student_id:string; service_month:string; paid_date:string|null; lesson_plan:string|null; teacher:string|null; tuition:number|null; deferral_requested_due_on:string|null; deferral_reason:string|null; deferral_status:string|null };
 type Session = { student_id:string; lesson_date:string; teacher_name:string; tuition_amount:number|null; tuition_session_count:number|null };
 
@@ -14,12 +15,16 @@ export default async function MonthlyManagement({month, section, query='', statu
   const end = new Date(Date.UTC(year+1,0,1)).toISOString().slice(0,10);
   const from = new Date(Date.UTC(year-1,11,1)).toISOString().slice(0,10);
   const [studentsResult, registrationsResult, sessionsResult] = await Promise.all([
-    db().from('coaching_students').select('id,name,status,lesson_plan,homeroom_teacher,monthly_tuition').order('name').limit(10000),
+    db().from('coaching_students').select('id,name,status,lesson_plan,homeroom_teacher,monthly_tuition,first_start_date').order('name').limit(10000),
     db().from('coaching_monthly_registrations').select('id,student_id,service_month,paid_date,lesson_plan,teacher,tuition,deferral_requested_due_on,deferral_reason,deferral_status').lt('service_month',end).limit(10000),
     db().from('lesson_sessions').select('student_id,lesson_date,teacher_name,tuition_amount,tuition_session_count').gte('lesson_date',from).lt('lesson_date',end).limit(10000),
   ]);
   if (studentsResult.error || registrationsResult.error || sessionsResult.error) throw new Error('월별 관리 정보를 불러오지 못했습니다.');
   const students = (studentsResult.data ?? []) as Student[];
+  const missingIds=students.filter(s=>!s.first_start_date&&['pair_once','pair_twice'].includes(s.lesson_plan??'')).map(s=>s.id);
+  const fallback=missingIds.length?await db().from('coaching_first_lesson_dates').select('student_id,first_lesson_date').in('student_id',missingIds).limit(10000):null;
+  if(fallback?.error)throw new Error('첫 수업일을 조회하지 못했습니다.');
+  const starts=new Map((fallback?.data??[]).map(r=>[r.student_id,r.first_lesson_date]));
   const registrations = (registrationsResult.data ?? []) as Registration[];
   const sessions = (sessionsResult.data ?? []) as Session[];
   const monthSessions = sessions.filter(s => s.lesson_date.startsWith(month));
@@ -33,7 +38,7 @@ export default async function MonthlyManagement({month, section, query='', statu
     const rowTeacher=reg?.teacher ?? student.homeroom_teacher ?? '미배정';
     const rowPlan=reg?.lesson_plan ?? student.lesson_plan ?? '';
     const rowStatus=reg?.paid_date ? 'paid' : tuition == null ? 'unset' : 'unpaid';
-    const dueOn=reg?.deferral_status==='approved'&&reg.deferral_requested_due_on?reg.deferral_requested_due_on:new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1,0)).toISOString().slice(0,10);
+    const dueOn=reg?.deferral_status==='approved'&&reg.deferral_requested_due_on?reg.deferral_requested_due_on:monthlyDueForMonth(student.first_start_date??starts.get(student.id),month);
     return {student,reg,count,tuition,rowTeacher,rowPlan,rowStatus,dueOn};
   });
   const validStatuses=['all','unpaid','paid','unset','no-session'];
@@ -49,10 +54,10 @@ export default async function MonthlyManagement({month, section, query='', statu
     (selectedStatus==='all'||(selectedStatus==='no-session'?row.count===0:row.rowStatus===selectedStatus)) &&
     (selectedPlan==='all'||row.rowPlan===selectedPlan) &&
     (teacher==='all'||row.rowTeacher===teacher) &&
-    (!safeDueFrom||row.dueOn>=safeDueFrom) && (!safeDueTo||row.dueOn<=safeDueTo)
+    (!safeDueFrom||Boolean(row.dueOn&&row.dueOn>=safeDueFrom)) && (!safeDueTo||Boolean(row.dueOn&&row.dueOn<=safeDueTo))
   ).sort((a,b)=>{
     const rank=(value:string)=>value==='unpaid'?0:value==='unset'?1:2;
-    return rank(a.rowStatus)-rank(b.rowStatus)||(a.rowStatus==='unpaid'?a.dueOn.localeCompare(b.dueOn):0)||a.student.name.localeCompare(b.student.name,'ko');
+    return rank(a.rowStatus)-rank(b.rowStatus)||(a.rowStatus==='unpaid'?(a.dueOn??'9999').localeCompare(b.dueOn??'9999'):0)||a.student.name.localeCompare(b.student.name,'ko');
   });
   const billing=rows.reduce((sum,row)=>sum+(row.tuition??0),0);
   const received=rows.reduce((sum,row)=>sum+(row.reg?.paid_date?row.tuition??0:0),0);
@@ -82,7 +87,7 @@ export default async function MonthlyManagement({month, section, query='', statu
   if (section === 'receipts') return <section className={styles.block}>
     <h2 className={styles.blockTitle}>2:1 월별 수납 관리</h2>
     <p>2:1은 월별 정액입니다. 수업·출결 횟수와 관계없이 월 수강료를 청구합니다. <Link href={`/admin/operations/receipts?month=${month}&tab=one`}>1:1 결제 관리</Link></p>
-    <p className={styles.blockHint}>2:1 월 수강료는 서비스 월이 시작되기 전 달의 마지막 날까지 납부합니다. 트레이너의 납부 연기는 대표/관리자 승인 후 반영됩니다.</p>
+    <p className={styles.blockHint}>2:1 월 수강료는 학생별 첫 수업일과 매월 같은 날짜의 하루 전에 납부합니다. 해당 날짜가 없는 달은 월말을 기준으로 계산합니다. 트레이너의 납부 연기는 대표/관리자 승인 후 반영됩니다.</p>
     <div className={styles.metrics}>
       <div>청구 합계<strong>{billing.toLocaleString('ko-KR')}원</strong></div>
       <div>입금 합계<strong>{received.toLocaleString('ko-KR')}원</strong></div>
@@ -101,10 +106,10 @@ export default async function MonthlyManagement({month, section, query='', statu
       <button className={styles.btn} type="submit">적용</button><span>{filteredRows.length}명 / 전체 {rows.length}명</span>
     </form>
     <div className={styles.receiptTableWrap}><table className={styles.table}><thead><tr><th>학생</th><th>수강 구분</th><th>담임</th><th>청구액</th><th>배정</th><th>납부 예정일</th><th>미수</th><th>실제 납부일</th><th>연기 요청·처리</th><th>상태</th></tr></thead><tbody>
-      {filteredRows.map(({student:s,reg,count,tuition,rowTeacher,rowPlan,rowStatus,dueOn})=>{const due=rowStatus==='unpaid'?tuition??0:0; const overdue=rowStatus==='unpaid'&&dueOn<today; const dueSoon=rowStatus==='unpaid'&&!overdue&&dueOn<=new Date(Date.now()+7*86400000).toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}); const label=rowStatus==='paid'?'납부 완료':rowStatus==='unset'?'청구액 미설정':overdue?'기한 초과':'미납'; return <tr key={s.id} style={overdue?{background:'#fff0f0',color:'#a61b1b'}:dueSoon?{background:'#fff8e8'}:undefined}>
+      {filteredRows.map(({student:s,reg,count,tuition,rowTeacher,rowPlan,rowStatus,dueOn})=>{const due=rowStatus==='unpaid'?tuition??0:0; const overdue=rowStatus==='unpaid'&&!!dueOn&&dueOn<today; const dueSoon=rowStatus==='unpaid'&&!!dueOn&&!overdue&&dueOn<=new Date(Date.now()+7*86400000).toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}); const label=rowStatus==='paid'?'납부 완료':rowStatus==='unset'?'청구액 미설정':overdue?'기한 초과':'미납'; return <tr key={s.id} style={overdue?{background:'#fff0f0',color:'#a61b1b'}:dueSoon?{background:'#fff8e8'}:undefined}>
         <td><strong>{s.name}</strong><small className={styles.receiptMeta}>{registration(s.id,last)?.paid_date?'재등록':registrations.some(r=>r.student_id===s.id&&r.paid_date&&r.service_month<month+'-01')?'복귀':'신규'}</small></td>
         <td>{plans[rowPlan]??'미설정'}</td><td>{rowTeacher}</td><td>{tuition?.toLocaleString('ko-KR')??'미설정'}</td><td>{count}타임</td>
-        <td><strong>{dueOn}</strong>{overdue&&<small style={{display:'block',color:'#b42318',fontWeight:700}}>기한 지남</small>}{dueSoon&&<small style={{display:'block',color:'#9a6700',fontWeight:700}}>7일 이내</small>}</td>
+        <td><strong>{dueOn??'첫 수업일 미등록 또는 시작 전'}</strong>{overdue&&<small style={{display:'block',color:'#b42318',fontWeight:700}}>기한 지남</small>}{dueSoon&&<small style={{display:'block',color:'#9a6700',fontWeight:700}}>7일 이내</small>}</td>
         <td className={due?styles.danger:undefined}>{due?due.toLocaleString('ko-KR')+'원':'—'}</td>
         <td><form action={recordTuition} className={styles.receiptDateForm}><input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={month}/><input aria-label={s.name+' 납부일'} type="date" name="paidDate" defaultValue={reg?.paid_date??''}/><button type="submit">저장</button></form></td>
         <td>{reg?.deferral_status==='pending'?<><p>요청 {reg.deferral_requested_due_on}<br/>{reg.deferral_reason}</p><form action={decideMonthlyDeferral} style={{display:'flex',gap:4}}><input type='hidden' name='registrationId' value={reg.id}/>{canApprove&&<><button name='decision' value='approved'>승인</button><button name='decision' value='rejected'>반려</button></>}</form></>:reg?.deferral_status==='approved'?<>승인 · {reg.deferral_requested_due_on}<br/>{reg.deferral_reason}</>:reg?.deferral_status==='rejected'?<>반려 · {reg.deferral_reason}</>:'—'}

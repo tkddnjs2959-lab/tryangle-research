@@ -3,6 +3,7 @@ import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
 import { validDate, uuid } from '@/lib/learning';
+import { monthlyDueForMonth, monthlyStartForStudent } from '@/lib/monthly-tuition';
 
 export async function recordTuition(form: FormData) {
   const identity=await currentAdminIdentity();
@@ -35,6 +36,14 @@ export async function decideMonthlyDeferral(form: FormData) {
   const id=String(form.get('registrationId')??'');
   const decision=String(form.get('decision')??'');
   if(!/^[0-9a-f-]{36}$/i.test(id)||!['approved','rejected'].includes(decision))throw new Error('연기 요청을 확인해 주세요.');
+  if(decision==='approved'){
+    const request=await db().from('coaching_monthly_registrations').select('student_id,service_month,paid_date,deferral_requested_due_on').eq('id',id).eq('deferral_status','pending').single();
+    if(request.error||!request.data||request.data.paid_date)throw new Error('연기 요청 또는 납부 상태를 확인해 주세요.');
+    const student=await db().from('coaching_students').select('id,first_start_date').eq('id',request.data.student_id).single();
+    if(student.error||!student.data)throw new Error('학생 정보를 확인해 주세요.');
+    const due=monthlyDueForMonth(await monthlyStartForStudent(student.data),request.data.service_month.slice(0,7));
+    if(!due||!request.data.deferral_requested_due_on||request.data.deferral_requested_due_on<=due)throw new Error('변경된 납부 예정일을 확인한 후 연기를 다시 등록해 주세요.');
+  }
   const result=await db().from('coaching_monthly_registrations').update({deferral_status:decision,deferral_decided_at:new Date().toISOString(),deferral_decided_by:identity.accountId,updated_at:new Date().toISOString()}).eq('id',id).eq('deferral_status','pending');
   if(result.error)throw new Error('연기 요청 처리를 저장하지 못했습니다.');
   revalidatePath('/admin/operations/receipts'); revalidatePath('/trainer');
@@ -46,11 +55,11 @@ export async function approveMonthlyDeferralDirect(form:FormData){
  const studentId=String(form.get('studentId')??''),month=String(form.get('month')??'');
  const requested=String(form.get('requestedDueOn')??''),reason=String(form.get('reason')??'').trim();
  if(!uuid(studentId)||!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)||!validDate(requested)||!reason||reason.length>500)throw new Error('연기 날짜와 사유를 확인해 주세요.');
- const due=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1,0)).toISOString().slice(0,10);
- if(requested<=due)throw new Error('기존 납부 예정일 이후로 선택해 주세요.');
  const client=db();
- const student=await client.from('coaching_students').select('lesson_plan,homeroom_teacher,monthly_tuition').eq('id',studentId).single();
+ const student=await client.from('coaching_students').select('id,lesson_plan,homeroom_teacher,monthly_tuition,first_start_date').eq('id',studentId).single();
  if(student.error||!['pair_once','pair_twice'].includes(student.data.lesson_plan))throw new Error('2:1 학생을 확인해 주세요.');
+ const due=monthlyDueForMonth(await monthlyStartForStudent(student.data),month);
+ if(!due||requested<=due)throw new Error('학생별 납부 예정일 이후로 선택해 주세요. 첫 수업일도 확인해 주세요.');
  const existing=await client.from('coaching_monthly_registrations').select('id,paid_date').eq('student_id',studentId).eq('service_month',month+'-01').maybeSingle();
  if(existing.error||existing.data?.paid_date)throw new Error('이미 납부했거나 수납 기록을 확인할 수 없습니다.');
  const values={deferral_requested_due_on:requested,deferral_reason:reason,deferral_status:'approved',deferral_decided_at:new Date().toISOString(),deferral_decided_by:owner.accountId,updated_at:new Date().toISOString()};

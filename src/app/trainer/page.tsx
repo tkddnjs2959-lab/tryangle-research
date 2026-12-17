@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { monthlyDueForMonth } from '@/lib/monthly-tuition';
 import { redirect } from 'next/navigation';
 import { trainerIdentity } from '@/lib/trainer-auth';
 import { db } from '@/lib/supabase';
@@ -24,7 +25,6 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   const month=/^20\d{2}-(0[1-9]|1[0-2])$/.test(params.month??'')?params.month!:today().slice(0,7);
   const tab=['schedule','curriculum','students','receipts','profile'].includes(params.tab??'')?params.tab!:'schedule';
   const first=month+'-01';
-  const next=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),0)).toISOString().slice(0,10);
   const nextMonth=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,7);
   const nextFirst=nextMonth+'-01';
   const scheduleStart=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1,-6)).toISOString().slice(0,10);
@@ -38,6 +38,11 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   ]);
   if (ownedResult.error || sessionsResult.error || registrationsResult?.error) throw new Error('트레이너 자료를 불러오지 못했습니다.');
   const owned=ownedResult.data??[];
+  const missingStarts=tab==='receipts'?owned.filter(s=>!s.first_start_date&&['pair_once','pair_twice'].includes(s.lesson_plan??'')).map(s=>s.id):[];
+  const fallback=missingStarts.length?await client.from('coaching_first_lesson_dates').select('student_id,first_lesson_date').in('student_id',missingStarts).limit(5000):null;
+  if(fallback?.error)throw new Error('첫 수업일을 불러오지 못했습니다.');
+  const firstDates=new Map((fallback?.data??[]).map(r=>[r.student_id,r.first_lesson_date]));
+  const nextDue=(s:{id:string;first_start_date:string|null})=>monthlyDueForMonth(s.first_start_date??firstDates.get(s.id),nextMonth);
   const ownedIds=new Set(owned.map(s=>s.id));
   const sessions=sessionsResult.data??[];
   const attendanceIds=tab==='schedule'?sessions.filter(s=>s.teacher_name===me.teacherName&&ownedIds.has(s.student_id)).map(s=>s.id):[];
@@ -94,9 +99,9 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
         </section>
       </article>}
     </section>}
-    {tab==='receipts'&&<section className={styles.block}><h2>{month} 담당 학생 수납</h2><p>2:1 월 수강료 납부 예정일은 다음 서비스 월을 앞둔 달의 마지막 날입니다. 연기가 필요하면 사유와 희망일을 제출해 대표/관리자의 승인을 받으세요.</p><div style={{overflowX:'auto'}}><table className={styles.table}><thead><tr><th>학생</th><th>배정 타임</th><th>다음 납부일</th><th>관리자 입력 납부일</th><th>수납 확인</th></tr></thead><tbody>
+    {tab==='receipts'&&<section className={styles.block}><h2>{month} 담당 학생 수납</h2><p>2:1 납부 예정일은 학생별 첫 수업일과 매월 같은 날짜의 하루 전입니다. 연기가 필요하면 사유와 희망일을 제출해 대표/관리자의 승인을 받으세요.</p><div style={{overflowX:'auto'}}><table className={styles.table}><thead><tr><th>학생</th><th>배정 타임</th><th>다음 납부일</th><th>관리자 입력 납부일</th><th>수납 확인</th></tr></thead><tbody>
       {owned.filter(s=>['pair_once','pair_twice'].includes(s.lesson_plan)).sort((a,b)=>Number(Boolean(registrations.get(a.id)?.paid_date))-Number(Boolean(registrations.get(b.id)?.paid_date))||a.name.localeCompare(b.name,'ko')).map(s=><tr key={s.id}>
-        <td>{s.name}</td><td>{sessions.filter(x=>x.student_id===s.id&&x.lesson_date.startsWith(month)).length}</td><td>{nextRegistrations.get(s.id)?.deferral_status==='approved'?nextRegistrations.get(s.id)?.deferral_requested_due_on:next}</td><td>{registrations.get(s.id)?.paid_date??'미입력'}</td>
+        <td>{s.name}</td><td>{sessions.filter(x=>x.student_id===s.id&&x.lesson_date.startsWith(month)).length}</td><td>{nextRegistrations.get(s.id)?.deferral_status==='approved'?nextRegistrations.get(s.id)?.deferral_requested_due_on:nextDue(s)??'미등록'}</td><td>{registrations.get(s.id)?.paid_date??'미입력'}</td>
         <td>{registrations.get(s.id)?.trainer_checked_at?'확인 완료':<form action={trainerRecordTuition}><input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={month}/><button className={styles.btn}>수납 확인</button></form>}</td>
       </tr>)}</tbody></table></div><h3>납부 연기 요청</h3>{owned.filter(s=>['pair_once','pair_twice'].includes(s.lesson_plan)).map(s=>{const reg=nextRegistrations.get(s.id);return <details key={s.id}><summary>{s.name} · {reg?.deferral_status==='pending'?'승인 대기':reg?.deferral_status==='approved'?'승인됨':reg?.deferral_status==='rejected'?'반려됨':'요청'}</summary>{reg?.deferral_status==='approved'?<p>승인일 {reg.deferral_requested_due_on} · {reg.deferral_reason}</p>:reg?.deferral_status==='pending'?<p>희망일 {reg.deferral_requested_due_on} · {reg.deferral_reason}</p>:<form action={trainerRequestMonthlyDeferral} style={{display:'grid',gap:6,maxWidth:420}}><input type='hidden' name='studentId' value={s.id}/><input type='hidden' name='month' value={nextMonth}/><label>희망 납부일<input className={styles.input} type='date' name='requestedDueOn' required/></label><label>연기 사유<textarea className={styles.input} name='reason' maxLength={500} rows={2} required/></label><button className={styles.btn}>승인 요청</button></form>}</details>})}<TrainerPrivateDeferrals students={owned}/></section>}
   </main>;
