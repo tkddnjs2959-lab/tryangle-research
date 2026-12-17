@@ -4,6 +4,7 @@ import { isLoggedIn } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
 import AdminTabs from '../AdminTabs';
 import { saveConsultation } from './actions';
+import DeleteConsultation from './DeleteConsultation';
 import styles from '../admin.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -71,6 +72,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           {e.detail?.note && <p style={{ whiteSpace:'pre-wrap' }}>{e.detail.note}</p>}
           {e.detail?.next_action && <p>후속 조치: {e.detail.next_action} {e.detail.follow_up_date ?? ''}</p>}
           <Link href={`/admin/coaching?q=${encodeURIComponent(e.label)}`}>학생 상세 보기</Link>
+          {e.detail && e.type==='상담' && <DeleteConsultation id={e.detail.id}/>}
+          {e.detail && e.type==='다음 상담' && <Link href={`/admin/calendar?month=${e.detail.consultation_date.slice(0,7)}&kind=consultation&day=${e.detail.consultation_date}`}>원 상담 보기</Link>}
           {e.detail && e.type==='상담' && <form action={saveConsultation} style={{ display:'flex', gap:6, marginTop:6 }}>
             {Object.entries({id:e.detail.id,studentId:e.studentId,date:e.date,time:e.detail.consultation_time?.slice(0,5) ?? '',teacher:e.detail.teacher ?? '',note:e.detail.note ?? '',followUpDate:e.detail.follow_up_date ?? '',followUpTime:e.detail.follow_up_time?.slice(0,5) ?? '',nextAction:e.detail.next_action ?? ''}).map(([k,v]) => <input key={k} type="hidden" name={k} value={v}/>)}
             <select className={styles.input} name="status" defaultValue={e.detail.status} aria-label="상담 상태"><option value="planned">예정</option><option value="done">완료</option><option value="canceled">취소</option></select><button className={styles.btn}>상태 저장</button>
@@ -79,9 +82,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       </div>
       <h3>상담 추가</h3>
       <form action={saveConsultation} style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))', gap:9 }}>
-        <label>기존 학생 선택<select className={styles.input} name="studentId" defaultValue=""><option value="">새 상담자 등록</option>{students.map(s => <option key={s.id} value={s.id}>{s.name}{s.contact ? ' · '+s.contact : ''}</option>)}</select></label>
-        <label>새 상담자 이름<input className={styles.input} name="name" placeholder="새 상담자일 때 입력" maxLength={120}/></label>
-        <label>연락처<input className={styles.input} name="contact" maxLength={120}/></label>
+        <label>기존 학생 선택<select className={styles.input} name="studentId" defaultValue="" required><option value="" disabled>학생 선택</option>{students.map(s => <option key={s.id} value={s.id}>{s.name}{s.contact ? ' · '+s.contact : ''}</option>)}</select></label>
         <label>날짜<input className={styles.input} name="date" type="date" defaultValue={selectedDay} required/></label>
         <label>시간<input className={styles.input} name="time" type="time"/></label>
         <label>담당<select className={styles.input} name="teacher"><option value="">미정</option><option>이주아 T</option><option>김유리 T</option></select></label>

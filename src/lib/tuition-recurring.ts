@@ -12,7 +12,7 @@ export function recurringTuitionDue(cycle:string|null|undefined, fallback:string
 }
 
 type Override={cycle_on:string;due_on:string};
-type PairRequest={service_month:string;deferral_status:string;deferral_requested_due_on:string|null};
+type PairRequest={service_month:string;deferral_status:string|null;deferral_requested_due_on:string|null};
 type PrivateRequest={due_on:string;status:string;requested_due_on:string};
 export function pairAnchors(overrides:Override[],requests:PairRequest[]):TuitionAnchor[]{
  return [...overrides.map(r=>({cycle:r.cycle_on,date:r.due_on,priority:2})),...requests.filter(r=>r.deferral_status==='approved'&&r.deferral_requested_due_on).map(r=>({cycle:r.service_month,date:r.deferral_requested_due_on!,priority:1}))];
