@@ -5,14 +5,16 @@ export default async function TrainerPrivateDeferrals({students}:{students:{id:s
  const privateStudents=students.filter(s=>['one_lead','one_team'].includes(s.lesson_plan??''));
  if(!privateStudents.length)return null;
  const ids=privateStudents.map(s=>s.id);
- const [p,d]=await Promise.all([
+ const [p,d,o]=await Promise.all([
    db().from('lesson_packages').select('student_id,starts_on').in('student_id',ids).order('starts_on',{ascending:false}).limit(10000),
-   db().from('private_tuition_deferrals').select('id,student_id,due_on,requested_due_on,reason,status').in('student_id',ids).limit(10000)
+   db().from('private_tuition_deferrals').select('id,student_id,due_on,requested_due_on,reason,status').in('student_id',ids).limit(10000),
+   db().from('tuition_due_overrides').select('student_id,cycle_on,due_on').eq('kind','private').in('student_id',ids).limit(10000)
  ]);
- if(p.error||d.error)throw new Error('1:1 연기 요청을 불러오지 못했습니다.');
+ if(p.error||d.error||o.error)throw new Error('1:1 연기 요청을 불러오지 못했습니다.');
  const records=(d.data??[]) as PrivateDeferral[];
  return <section><h3>1:1 납부 연기 요청</h3>{privateStudents.map(s=>{
    const due=nextPrivateDue(s.first_start_date,(p.data??[]).find(x=>x.student_id===s.id)?.starts_on);
-   return <details key={s.id}><summary>{s.name} · {due??'첫 수업일 미등록'}</summary><PrivateDeferralForm studentId={s.id} dueOn={due} record={records.find(r=>r.student_id===s.id&&r.due_on===due)}/></details>;
+   const override=(o.data??[]).find(r=>r.student_id===s.id&&r.cycle_on===due);
+   return <details key={s.id}><summary>{s.name} · {override?.due_on??due??'첫 수업일 미등록'}</summary><PrivateDeferralForm studentId={s.id} dueOn={due} record={records.find(r=>r.student_id===s.id&&r.due_on===due)}/></details>;
  })}</section>;
 }

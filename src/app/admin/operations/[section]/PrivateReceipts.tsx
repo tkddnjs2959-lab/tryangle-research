@@ -3,19 +3,22 @@ import Link from 'next/link';
 import { nextPrivateDue } from '@/lib/private-tuition';
 import PrivateDeferralForm, { type PrivateDeferral } from '@/app/learning/PrivateDeferralForm';
 import ReceiptHistory from './ReceiptHistory';
+import DueDateEditor from './DueDateEditor';
+import PaymentEditor from './PaymentEditor';
 import { savePackage } from '@/app/learning/actions';
 import styles from '../../admin.module.css';
 
 export default async function PrivateReceipts({month,canApprove=false,query='',status='all',plan='all',teacher='all',dueFrom='',dueTo=''}:{month:string;canApprove?:boolean;query?:string;status?:string;plan?:string;teacher?:string;dueFrom?:string;dueTo?:string}) {
   const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'}).format(new Date());
-  const [studentsResult, packagesResult, sessionsResult, attendanceResult, deferralsResult] = await Promise.all([
+  const [studentsResult, packagesResult, sessionsResult, attendanceResult, deferralsResult, overridesResult] = await Promise.all([
     db().from('coaching_students').select('id,name,lesson_plan,monthly_tuition,first_start_date,homeroom_teacher').eq('status','active').in('lesson_plan',['one_lead','one_team']).order('name').limit(10000),
     db().from('lesson_packages').select('id,student_id,starts_on,paid_on,amount').order('starts_on').limit(10000),
     db().from('lesson_sessions').select('id,student_id,lesson_date,start_time').order('lesson_date').limit(10000),
     db().from('lesson_attendance').select('session_id,deduct').limit(10000),
     db().from('private_tuition_deferrals').select('id,student_id,due_on,requested_due_on,reason,status').limit(10000),
+    db().from('tuition_due_overrides').select('student_id,cycle_on,due_on').eq('kind','private').limit(10000),
   ]);
-  if (studentsResult.error || packagesResult.error || sessionsResult.error || attendanceResult.error || deferralsResult.error) throw new Error('1:1 수납 자료를 불러오지 못했습니다.');
+  if (studentsResult.error || packagesResult.error || sessionsResult.error || attendanceResult.error || deferralsResult.error || overridesResult.error) throw new Error('1:1 수납 자료를 불러오지 못했습니다.');
   const students=studentsResult.data ?? [];
   const packages=packagesResult.data ?? [];
   const sessions=sessionsResult.data ?? [];
@@ -45,9 +48,10 @@ export default async function PrivateReceipts({month,canApprove=false,query='',s
     const renewalLesson=remaining===1?upcoming[0]?.lesson_date??null:upcoming[Math.max(remaining-1,0)]?.lesson_date??null;
     const baseDue=nextPrivateDue(student.first_start_date,ordered.at(-1)?.starts_on);
     const deferral=(deferralsResult.data??[]).find(r=>r.student_id===student.id&&r.due_on===baseDue) as PrivateDeferral|undefined;
-    const dueOn=deferral?.status==='approved'?deferral.requested_due_on:baseDue;
+    const override=(overridesResult.data??[]).find(r=>r.student_id===student.id&&r.cycle_on===baseDue);
+    const dueOn=override?.due_on??(deferral?.status==='approved'?deferral.requested_due_on:baseDue);
     const urgency=dueOn===null?'unknown':dueOn<today?'overdue':dueOn<=soonUntil?'soon':'normal';
-    return {student,purchased,used:cumulativeUsed,currentUsed,pending,remaining,nextLesson:upcoming[0]?.lesson_date??null,renewalLesson,awaitingDecision,dueOn,urgency,baseDue,deferral};
+    return {student,purchased,used:cumulativeUsed,currentUsed,pending,remaining,nextLesson:upcoming[0]?.lesson_date??null,renewalLesson,awaitingDecision,dueOn,urgency,baseDue,deferral,overridden:!!override};
   }).sort((a,b)=>{
     const rank=(value:string)=>value==='overdue'?0:value==='soon'?1:value==='normal'?2:3;
     return rank(a.urgency)-rank(b.urgency)||(a.dueOn??'').localeCompare(b.dueOn??'')||a.student.name.localeCompare(b.student.name,'ko');
@@ -104,9 +108,10 @@ export default async function PrivateReceipts({month,canApprove=false,query='',s
       <span>{filtered.length}명 / 전체 {rows.length}명</span>
     </form>
     {!filtered.length&&<p>조건에 맞는 학생이 없습니다.</p>}
-    {filtered.map(({student,purchased,used,currentUsed,pending,remaining,nextLesson,renewalLesson,awaitingDecision,dueOn,urgency,baseDue,deferral})=><details key={student.id} open={urgency==='overdue'||urgency==='soon'||!purchased.length||remaining<=1||awaitingDecision} style={{padding:12,borderBottom:'1px solid #eadde5',background:urgency==='overdue'?'#fff0f0':urgency==='soon'?'#fff8e8':undefined,color:urgency==='overdue'?'#a61b1b':undefined}}>
+    {filtered.map(({student,purchased,used,currentUsed,pending,remaining,nextLesson,renewalLesson,awaitingDecision,dueOn,urgency,baseDue,deferral,overridden})=><details key={student.id} style={{padding:12,borderBottom:'1px solid #eadde5',background:urgency==='overdue'?'#fff0f0':urgency==='soon'?'#fff8e8':undefined,color:urgency==='overdue'?'#a61b1b':undefined}}>
       <summary><strong>{student.name}</strong> · <strong style={{color:urgency==='overdue'?'#b42318':urgency==='soon'?'#9a6700':undefined}}>{dueOn?('납부 예정 '+dueOn):'첫 수업일 미등록'}{urgency==='overdue'?' · 기한 초과':urgency==='soon'?' · 7일 이내':''}</strong> · {!purchased.length?'초기 결제 등록 필요':remaining<=0?'결제 필요':remaining===1?'다음 결제 준비':'이용 중'} · {purchased.length?`총 ${used}회차 완료 · 이번 권 ${currentUsed}/4회 · 잔여 ${remaining}회`:'잔여 —'}</summary>
       <p>첫 수업일 {student.first_start_date??'미등록'} · 차감 결정 대기 {pending}건 · 다음 배정 수업 {nextLesson ?? '없음'}</p>
+      <DueDateEditor studentId={student.id} kind="private" cycleOn={baseDue} dueOn={dueOn} overridden={overridden} canEdit={canApprove}/>
       <PrivateDeferralForm studentId={student.id} dueOn={baseDue} record={deferral} canApprove={canApprove}/>
       <form action={savePackage} className={styles.receiptFilters}>
         <input type="hidden" name="studentId" value={student.id}/>
@@ -115,8 +120,8 @@ export default async function PrivateReceipts({month,canApprove=false,query='',s
         <label>4회 결제 금액<input type="number" name="amount" min={0} defaultValue={student.monthly_tuition ?? ''} required/></label>
         <button className={styles.btn}>결제 등록</button>
       </form>
-      <p>결제 기록: {purchased.length?purchased.map(row=>`${row.paid_on} ${Number(row.amount).toLocaleString('ko-KR')}원 (시작 ${row.starts_on})`).join(' · '):'없음'}</p>
+      <div>결제 기록 {purchased.length?purchased.map(row=><div key={row.id}><p>{row.paid_on} · {Number(row.amount).toLocaleString('ko-KR')}원 · 시작 {row.starts_on}</p>{canApprove&&<PaymentEditor id={row.id} kind="private" paidOn={row.paid_on} startsOn={row.starts_on} amount={Number(row.amount)}/>}</div>):'없음'}</div>
     </details>)}
-    <ReceiptHistory month={month} kind="private"/>
+    <ReceiptHistory month={month} kind="private" canEdit={canApprove}/>
   </section>;
 }
