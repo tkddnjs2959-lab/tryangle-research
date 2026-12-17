@@ -1,6 +1,7 @@
 import { db } from '@/lib/supabase';
 import Link from 'next/link';
-import { decideMonthlyDeferral, recordTuition } from './tuition-actions';
+import ReceiptHistory from './ReceiptHistory';
+import { approveMonthlyDeferralDirect, decideMonthlyDeferral, recordTuition } from './tuition-actions';
 import styles from '../../admin.module.css';
 
 const plans: Record<string,string> = {one_lead:'1:1 대표',one_team:'1:1 소속',pair_once:'2:1 주 1회',pair_twice:'2:1 주 2회'};
@@ -8,7 +9,7 @@ type Student = { id:string; name:string; status:string; lesson_plan:string|null;
 type Registration = { id:string; student_id:string; service_month:string; paid_date:string|null; lesson_plan:string|null; teacher:string|null; tuition:number|null; deferral_requested_due_on:string|null; deferral_reason:string|null; deferral_status:string|null };
 type Session = { student_id:string; lesson_date:string; teacher_name:string; tuition_amount:number|null; tuition_session_count:number|null };
 
-export default async function MonthlyManagement({month, section, query='', status='all', plan='all', teacher='all', dueFrom='', dueTo=''}: {month:string; section:'receipts'|'closing'; query?:string; status?:string; plan?:string; teacher?:string; dueFrom?:string; dueTo?:string}) {
+export default async function MonthlyManagement({month, section, query='', status='all', plan='all', teacher='all', dueFrom='', dueTo='', canApprove=false}: {month:string; section:'receipts'|'closing'; query?:string; status?:string; plan?:string; teacher?:string; dueFrom?:string; dueTo?:string; canApprove?:boolean}) {
   const year=Number(month.slice(0,4));
   const end = new Date(Date.UTC(year+1,0,1)).toISOString().slice(0,10);
   const from = new Date(Date.UTC(year-1,11,1)).toISOString().slice(0,10);
@@ -31,7 +32,7 @@ export default async function MonthlyManagement({month, section, query='', statu
     const tuition=reg?.tuition ?? student.monthly_tuition;
     const rowTeacher=reg?.teacher ?? student.homeroom_teacher ?? '미배정';
     const rowPlan=reg?.lesson_plan ?? student.lesson_plan ?? '';
-    const rowStatus=tuition == null ? 'unset' : reg?.paid_date ? 'paid' : 'unpaid';
+    const rowStatus=reg?.paid_date ? 'paid' : tuition == null ? 'unset' : 'unpaid';
     const dueOn=reg?.deferral_status==='approved'&&reg.deferral_requested_due_on?reg.deferral_requested_due_on:new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1,0)).toISOString().slice(0,10);
     return {student,reg,count,tuition,rowTeacher,rowPlan,rowStatus,dueOn};
   });
@@ -106,11 +107,17 @@ export default async function MonthlyManagement({month, section, query='', statu
         <td><strong>{dueOn}</strong>{overdue&&<small style={{display:'block',color:'#b42318',fontWeight:700}}>기한 지남</small>}{dueSoon&&<small style={{display:'block',color:'#9a6700',fontWeight:700}}>7일 이내</small>}</td>
         <td className={due?styles.danger:undefined}>{due?due.toLocaleString('ko-KR')+'원':'—'}</td>
         <td><form action={recordTuition} className={styles.receiptDateForm}><input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={month}/><input aria-label={s.name+' 납부일'} type="date" name="paidDate" defaultValue={reg?.paid_date??''}/><button type="submit">저장</button></form></td>
-        <td>{reg?.deferral_status==='pending'?<><p>요청 {reg.deferral_requested_due_on}<br/>{reg.deferral_reason}</p><form action={decideMonthlyDeferral} style={{display:'flex',gap:4}}><input type='hidden' name='registrationId' value={reg.id}/><button name='decision' value='approved'>승인</button><button name='decision' value='rejected'>반려</button></form></>:reg?.deferral_status==='approved'?`승인 · ${reg.deferral_requested_due_on}`:reg?.deferral_status==='rejected'?'반려':'—'}</td>
+        <td>{reg?.deferral_status==='pending'?<><p>요청 {reg.deferral_requested_due_on}<br/>{reg.deferral_reason}</p><form action={decideMonthlyDeferral} style={{display:'flex',gap:4}}><input type='hidden' name='registrationId' value={reg.id}/>{canApprove&&<><button name='decision' value='approved'>승인</button><button name='decision' value='rejected'>반려</button></>}</form></>:reg?.deferral_status==='approved'?<>승인 · {reg.deferral_requested_due_on}<br/>{reg.deferral_reason}</>:reg?.deferral_status==='rejected'?<>반려 · {reg.deferral_reason}</>:'—'}
+          {canApprove&&rowStatus!=='paid'&&reg?.deferral_status!=='pending'&&<details><summary>납부 연기</summary><form action={approveMonthlyDeferralDirect} style={{display:'grid',gap:6}}>
+            <input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={month}/>
+            <label>연기일<input type="date" name="requestedDueOn" required/></label>
+            <label>연기 사유<textarea name="reason" maxLength={500} required/></label><button>연기 승인 저장</button>
+          </form></details>}</td>
         <td><span className={rowStatus==='unpaid'?styles.danger:undefined}>{label}</span>{count===0&&<small className={styles.receiptMeta}>배정 없음</small>}</td>
       </tr>;})}
     </tbody></table></div>
     {!filteredRows.length&&<p>조건에 맞는 학생이 없습니다.</p>}
+    <ReceiptHistory month={month} kind="pair"/>
   </section>;
   return <section className={styles.block}><h2>월별 수업 매출</h2><p>선택한 월 확정 {Math.round(selected.confirmed).toLocaleString('ko-KR')}원 · 예상 {Math.round(selected.estimated).toLocaleString('ko-KR')}원 · 합계 {Math.round(selected.confirmed + selected.estimated).toLocaleString('ko-KR')}원</p><p>배정된 수업일이 지나면 확정, 오늘과 이후는 예상으로 표시합니다. 회당 금액은 월 수강료를 4타임 또는 8타임으로 나눕니다.</p><div style={{display:'flex',alignItems:'end',gap:8,height:180,overflowX:'auto'}}>{months.map((m,i)=><div key={m} style={{minWidth:55,textAlign:'center',fontSize:12}}><div>{Math.round(totals[i].confirmed + totals[i].estimated).toLocaleString()}원</div><div title={'예상 ' + Math.round(totals[i].estimated).toLocaleString() + '원'} style={{height:totals[i].estimated/max*125,background:'#93c5fd',borderRadius:'4px 4px 0 0'}}/><div title={'확정 ' + Math.round(totals[i].confirmed).toLocaleString() + '원'} style={{height:totals[i].confirmed/max*125,background:'#d83d8b'}}/><div>{m.slice(2)}</div></div>)}</div><h2>선생님별 배정 매출</h2><p>{teacherRevenue.map(x => x.teacher+' '+Math.round(x.total).toLocaleString('ko-KR')+'원').join(' · ')}</p><p>각 회차의 담당 선생님에게 해당 학생의 타임당 매출을 귀속합니다. 2:1 수업은 학생별 금액을 합산합니다.</p><h2>학생 현황</h2><p>수업 배정 학생 {activeIds.size}명 · 재등록 {retained}/{previous.size}명 ({previous.size ? Math.round(retained/previous.size*100) : 0}%) · 평균 등록 {average([...activeIds])}개월</p><p>등록 기간은 기록된 납부 완료 월 수를 기준으로 합니다.</p><h3>수강 구분별</h3>{Object.entries(plans).map(([key,label]) => <span key={key} style={{marginRight:16}}>{label} {rows.filter(r => r.count && (r.reg?.lesson_plan ?? r.student.lesson_plan) === key).length}명</span>)}<h3>담임별</h3>{['이주아 T','김유리 T','미배정'].map(teacher => { const ids=rows.filter(r=>r.count && (r.reg?.teacher ?? r.student.homeroom_teacher ?? '미배정')===teacher).map(r=>r.student.id); return <p key={teacher}>{teacher} {ids.length}명 · 학생 평균 등록 {average(ids)}개월 · 해당 담임 등록 {average(ids,teacher)}개월</p>; })}</section>;
 }

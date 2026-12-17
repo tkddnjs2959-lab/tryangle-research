@@ -60,12 +60,15 @@ export async function trainerRequestMonthlyDeferral(form: FormData) {
   const requestedDueOn=String(form.get('requestedDueOn')??'');
   const reason=String(form.get('reason')??'').trim();
   if (!/^[0-9a-f-]{36}$/i.test(studentId) || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(month) || !/^20\d{2}-\d{2}-\d{2}$/.test(requestedDueOn) || !reason || reason.length>500) throw new Error('연기 희망일과 사유를 확인해 주세요.');
+  const due=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1,0)).toISOString().slice(0,10);
+  if(!validDate(requestedDueOn)||requestedDueOn<=due)throw new Error('기존 납부 예정일 이후로 연기일을 선택해 주세요.');
   const client=db();
   const student=await client.from('coaching_students').select('id,lesson_plan,homeroom_teacher,assistant_teacher,monthly_tuition,status').eq('id',studentId).or('homeroom_teacher.eq.'+identity.teacherName+',assistant_teacher.eq.'+identity.teacherName).single();
   if(student.error||!student.data||student.data.status==='archived'||!['pair_once','pair_twice'].includes(student.data.lesson_plan??'')) throw new Error('담당 2:1 학생만 연기 요청을 제출할 수 있습니다.');
   const existing=await client.from('coaching_monthly_registrations').select('id,paid_date,deferral_status').eq('student_id',studentId).eq('service_month',month+'-01').maybeSingle();
   if(existing.error)throw new Error('월 수납 기록을 확인하지 못했습니다.');
   if(existing.data?.paid_date)throw new Error('이미 납부 처리된 달은 연기 요청을 할 수 없습니다.');
+  if(existing.data?.deferral_status==='approved')throw new Error('승인된 연기는 대표 계정에서 변경해 주세요.');
   if(existing.data?.deferral_status==='pending')throw new Error('대표 계정의 기존 연기 요청 승인을 기다려 주세요.');
   const values={deferral_requested_due_on:requestedDueOn,deferral_reason:reason,deferral_status:'pending',deferral_decided_at:null,deferral_decided_by:null,updated_at:new Date().toISOString()};
   const saved=existing.data

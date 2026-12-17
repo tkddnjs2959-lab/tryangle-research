@@ -32,6 +32,7 @@ export async function saveAttendance(f:FormData){
  const {me,lesson}=await requireLesson(value(f,'sessionId',36));
  const status=value(f,'status',20),reason=value(f,'reason',500);
  if(!['present','late','absent','canceled','closure'].includes(status))throw new Error('출결 상태를 선택해 주세요.');
+ if(status==='closure'&&!reason)throw new Error('휴강 사유를 입력해 주세요.');
  if(['present','late','absent'].includes(status)&&lesson.lesson_date>koreanToday())throw new Error('미래 수업의 출결은 확정할 수 없습니다.');
  const decision=value(f,'deduct',10);
  const deduct=['present','late'].includes(status)?true:status==='closure'?false:me.admin&&decision!==''?decision==='yes':null;
@@ -46,7 +47,7 @@ export async function saveAttendance(f:FormData){
   const attendance=await db().from('lesson_attendance').select('deduct').eq('session_id',makeup).single();
   if(original.error||original.data.student_id!==lesson.student_id||attendance.error||attendance.data.deduct!==false)throw new Error('같은 학생의 미차감으로 확정된 수업만 보강에 연결할 수 있습니다.');
  }
- const savedReason=reason||(['absent','canceled'].includes(status)&&old.data?.status===status?old.data.reason:'');
+ const savedReason=reason||(['absent','canceled','closure'].includes(status)&&old.data?.status===status?old.data.reason:'');
  const r=await db().from('lesson_attendance').upsert({session_id:lesson.id,status,deduct,reason:savedReason,makeup_for:makeup||null,updated_by:(me.admin?'admin:':'trainer:')+me.id,updated_at:new Date().toISOString()});
  if(r.error)throw new Error('출결을 저장하지 못했습니다. 보강 연결을 확인해 주세요.');refresh();
 }
