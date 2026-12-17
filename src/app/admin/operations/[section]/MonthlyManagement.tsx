@@ -48,11 +48,12 @@ export default async function MonthlyManagement({month, section, query='', statu
     const rowPlan=reg?.lesson_plan ?? student.lesson_plan ?? '';
     const rowStatus=reg?.paid_date ? 'paid' : tuition == null ? 'unset' : 'unpaid';
     const first=student.first_start_date??starts.get(student.id);
-    const currentDueOn=monthlyDueForMonth(first,month);
+    const anchors=pairAnchors(overrides.filter(r=>r.student_id===student.id),registrations.filter(r=>r.student_id===student.id));
+    const currentDueOn=recurringTuitionDue(month+'-01',monthlyDueForMonth(first,month),anchors);
     const currentExpired=Boolean(currentDueOn&&currentDueOn<today);
     const candidateMonths=currentExpired?dueMonths.slice(1):dueMonths;
-    const dueMonth=candidateMonths.find(m=>(!first||m>=first.slice(0,7))&&!registration(student.id,m)?.paid_date)??null;
-    const anchors=pairAnchors(overrides.filter(r=>r.student_id===student.id),registrations.filter(r=>r.student_id===student.id));
+    const dueMonth=candidateMonths.find(m=>!first||m>=first.slice(0,7))??null;
+
     const dueOn=dueMonth?recurringTuitionDue(dueMonth+'-01',monthlyDueForMonth(first,dueMonth),anchors):null;
     const overdueCurrent=rowStatus==='unpaid'&&currentExpired;
     return {student,reg,count,tuition,rowTeacher,rowPlan,rowStatus,dueOn,dueMonth,overdueCurrent};
@@ -100,7 +101,7 @@ export default async function MonthlyManagement({month, section, query='', statu
   const max = Math.max(...totals.map(total => total.confirmed + total.estimated),1);
   
   const urgencyFor=(dueOn:string|null,_status:string)=>{
-    if(!dueOn)return {level:'unknown' as const,label:'예정일 미확인',color:'#475569',badge:'#e2e8f0'};
+    if(!dueOn)return null;
     const days=Math.round((Date.parse(dueOn)-Date.parse(today))/86400000);
     if(!Number.isFinite(days))return null;
     if(days<0)return {level:'overdue' as const,label:`${-days}일 지남`,bg:'#fee2e2',color:'#991b1b',badge:'#fecaca'};
@@ -130,12 +131,12 @@ export default async function MonthlyManagement({month, section, query='', statu
       <label>납부 예정일 종료<input type="date" name="dueTo" defaultValue={safeDueTo}/></label>
       <button className={styles.btn} type="submit">적용</button><span>{filteredRows.length}명 / 전체 {rows.length}명</span>
     </form>
-    <p className={styles.blockHint}>다음 미납 예정일이 빠른 순서입니다. 선택 월 납부 완료 시 다음 달 이후 예정일을 표시합니다.</p>
+    <p className={styles.blockHint}>선택 월 기준일을 우선 표시하며, 해당 날짜가 지난 경우 다음 달 예정일을 표시합니다.</p>
     <div aria-label="납부 예정일 색상 안내" style={{display:'flex',flexWrap:'wrap',gap:8,margin:'12px 0'}}>
       {[['기한 지남','#fee2e2','#991b1b'],['오늘','#ffedd5','#9a3412'],['3일 이내','#fff1df','#9a3412'],['7일 이내','#fef9c3','#854d0e']].map(([label,bg,color])=><span key={label} style={{background:bg,color,borderRadius:999,padding:'5px 10px',fontSize:12,fontWeight:700}}>{label}</span>)}
     </div>
     <div className={styles.receiptTableWrap}><table className={styles.table}><thead><tr><th>학생</th><th>수강 구분</th><th>담임</th><th>청구액</th><th>배정</th><th>다음 납부 예정일</th><th>미수</th><th>실제 납부일</th><th>연기 요청·처리</th><th>상태</th></tr></thead><tbody>
-      {filteredRows.map(({student:s,reg,count,tuition,rowTeacher,rowPlan,rowStatus,dueOn,dueMonth,overdueCurrent})=>{const due=rowStatus==='unpaid'?tuition??0:0; const urgency=overdueCurrent?{level:'overdue' as const,label:'기한 지남',color:'#991b1b',badge:'#fecaca'}:urgencyFor(dueOn,rowStatus); const label=rowStatus==='paid'?'납부 완료':rowStatus==='unset'?'청구액 미설정':'미납'; return <tr key={s.id} className={urgency?({overdue:styles.pairDueOverdue,today:styles.pairDueToday,soon:styles.pairDueSoon,week:styles.pairDueWeek,later:styles.pairDueLater,unknown:styles.pairDueUnknown}[urgency.level]):undefined}>
+      {filteredRows.map(({student:s,reg,count,tuition,rowTeacher,rowPlan,rowStatus,dueOn,dueMonth,overdueCurrent})=>{const due=rowStatus==='unpaid'?tuition??0:0; const urgency=overdueCurrent?{level:'overdue' as const,label:'기한 지남',color:'#991b1b',badge:'#fecaca'}:urgencyFor(dueOn,rowStatus); const label=rowStatus==='paid'?'납부 완료':rowStatus==='unset'?'청구액 미설정':'미납'; return <tr key={s.id} className={urgency?({overdue:styles.pairDueOverdue,today:styles.pairDueToday,soon:styles.pairDueSoon,week:styles.pairDueWeek,later:undefined,unknown:undefined}[urgency.level]):undefined}>
         <td><strong>{s.name}</strong><small className={styles.receiptMeta}>{registration(s.id,last)?.paid_date?'재등록':registrations.some(r=>r.student_id===s.id&&r.paid_date&&r.service_month<month+'-01')?'복귀':''}</small></td>
         <td>{plans[rowPlan]??'미설정'}</td><td>{rowTeacher}</td><td>{tuition?.toLocaleString('ko-KR')??'미설정'}</td><td>{count}타임</td>
         <td><DueDateEditor studentId={s.id} kind="pair" cycleOn={dueMonth?dueMonth+'-01':null} dueOn={dueOn} overridden={!!dueMonth&&overrides.some(r=>r.student_id===s.id&&r.cycle_on===dueMonth+'-01')} canEdit={canApprove}/>{dueMonth&&<small className={overdueCurrent?styles.danger:styles.receiptMeta}>{overdueCurrent?'이번 달 기한 지남 · 다음 납부 예정':dueMonth+' 수납분'}</small>}{urgency&&<small style={{display:'inline-block',marginTop:5,padding:'3px 8px',borderRadius:999,background:urgency.badge,color:urgency.color,fontWeight:700}}>{urgency.label}</small>}</td>
