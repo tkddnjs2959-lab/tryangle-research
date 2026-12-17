@@ -15,7 +15,7 @@ const plans = { one_lead: '1:1 대표', one_team: '1:1 소속', pair_once: '2:1 
 const consultationStatus: Record<string,string> = { planned:'예정', done:'완료', canceled:'취소' };
 const fieldStyle = { display:'grid', gap:5, fontSize:12, fontWeight:700, color:'#5b3b4d' } as const;
 
-type Consultation = { id: string; consultation_date: string; consultation_time: string | null; status: string; teacher: string | null; note: string | null; follow_up_date: string | null; next_action: string | null };
+type Consultation = { id: string; consultation_date: string; consultation_time: string | null; status: string; teacher: string | null; note: string | null; follow_up_date: string | null; follow_up_time: string | null; next_action: string | null };
 type Account={login_id:string;active:boolean;must_change_password:boolean;locked_at:string|null;issued_at:string;last_login_at:string|null};
 export default function StudentDetails({ student, account, consultations = [], photoUrl = null }: { student: CoachingStudentRow; account:Account|null; consultations?: Consultation[]; photoUrl?: string | null }) {
   const [open, setOpen] = useState(false);
@@ -78,7 +78,8 @@ export default function StudentDetails({ student, account, consultations = [], p
             <label style={fieldStyle}>시간<input className={styles.input} name="time" type="time"/></label>
             <label style={fieldStyle}>상담 담당<select className={styles.input} name="teacher"><option value="">미정</option><option>이주아 T</option><option>김유리 T</option></select></label>
             <label style={fieldStyle}>상태<select className={styles.input} name="status"><option value="planned">예정</option><option value="done">완료</option><option value="canceled">취소</option></select></label>
-            <label style={fieldStyle}>다음 연락일<input className={styles.input} name="followUpDate" type="date"/></label>
+            <label style={fieldStyle}>다음 상담일<input className={styles.input} name="followUpDate" type="date"/></label>
+            <label style={fieldStyle}>다음 상담 시간<input className={styles.input} name="followUpTime" type="time"/></label>
             <label style={{ ...fieldStyle, gridColumn:'1 / -1' }}>상담 내용<textarea className={styles.input} name="note" maxLength={3000}/></label>
             <label style={{ ...fieldStyle, gridColumn:'1 / -1' }}>후속 조치<input className={styles.input} name="nextAction" maxLength={500}/></label>
             <button className={styles.btn} type="submit">상담 기록 추가</button>
@@ -88,12 +89,13 @@ export default function StudentDetails({ student, account, consultations = [], p
             {consultations.map(c => <div key={c.id} style={{ border:'1px solid #f0e3eb', borderRadius:9, padding:10 }}>
               <strong>{c.consultation_date} {c.consultation_time?.slice(0,5) ?? ''} · {consultationStatus[c.status] ?? c.status}</strong> {c.teacher ?? ''}
               {c.note && <p style={{ whiteSpace:'pre-wrap', margin:'6px 0' }}>{c.note}</p>}
+              {c.follow_up_date&&<p>다음 상담 · {c.follow_up_date} {c.follow_up_time?.slice(0,5)??'시간 미정'}</p>}
               {c.next_action && <small>다음 조치: {c.next_action}{c.follow_up_date ? ' (' + c.follow_up_date + ')' : ''}</small>}
               <form action={saveConsultation} style={{ marginTop:7, display:'flex', gap:5 }}>
                 <input type="hidden" name="id" value={c.id}/><input type="hidden" name="studentId" value={student.id}/>
                 <input type="hidden" name="date" value={c.consultation_date}/><input type="hidden" name="time" value={c.consultation_time?.slice(0,5) ?? ''}/>
                 <input type="hidden" name="teacher" value={c.teacher ?? ''}/><input type="hidden" name="note" value={c.note ?? ''}/>
-                <input type="hidden" name="followUpDate" value={c.follow_up_date ?? ''}/><input type="hidden" name="nextAction" value={c.next_action ?? ''}/>
+                <input type="hidden" name="followUpDate" value={c.follow_up_date ?? ''}/><input type="hidden" name="followUpTime" value={c.follow_up_time?.slice(0,5) ?? ''}/><input type="hidden" name="nextAction" value={c.next_action ?? ''}/>
                 <select className={styles.input} name="status" defaultValue={c.status} aria-label="상담 상태"><option value="planned">예정</option><option value="done">완료</option><option value="canceled">취소</option></select><button className={styles.btn}>상태 저장</button>
               </form>
             </div>)}

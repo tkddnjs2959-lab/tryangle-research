@@ -1,0 +1,1 @@
+alter table public.coaching_consultations add column follow_up_time time without time zone;

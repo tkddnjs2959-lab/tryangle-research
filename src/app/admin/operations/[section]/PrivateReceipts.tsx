@@ -1,6 +1,7 @@
 import { db } from '@/lib/supabase';
 import Link from 'next/link';
-import { nextPrivateDue } from '@/lib/private-tuition';
+import { recurringTuitionDue, privateAnchors } from '@/lib/tuition-recurring';
+import { nextPrivateDue, privateCycle } from '@/lib/private-tuition';
 import PrivateDeferralForm, { type PrivateDeferral } from '@/app/learning/PrivateDeferralForm';
 import ReceiptHistory from './ReceiptHistory';
 import DueDateEditor from './DueDateEditor';
@@ -46,10 +47,11 @@ export default async function PrivateReceipts({month,canApprove=false,query='',s
     const upcoming=packSessions.filter(row=>row.lesson_date>=today&&!attendance.has(row.id));
     const awaitingDecision=pending>0;
     const renewalLesson=remaining===1?upcoming[0]?.lesson_date??null:upcoming[Math.max(remaining-1,0)]?.lesson_date??null;
-    const baseDue=nextPrivateDue(student.first_start_date,ordered.at(-1)?.starts_on);
+    const baseDue=privateCycle(student.first_start_date,ordered.at(-1)?.starts_on);
+    const defaultDue=nextPrivateDue(student.first_start_date,ordered.at(-1)?.starts_on);
     const deferral=(deferralsResult.data??[]).find(r=>r.student_id===student.id&&r.due_on===baseDue) as PrivateDeferral|undefined;
     const override=(overridesResult.data??[]).find(r=>r.student_id===student.id&&r.cycle_on===baseDue);
-    const dueOn=override?.due_on??(deferral?.status==='approved'?deferral.requested_due_on:baseDue);
+    const dueOn=recurringTuitionDue(baseDue,defaultDue,privateAnchors((overridesResult.data??[]).filter(r=>r.student_id===student.id),(deferralsResult.data??[]).filter(r=>r.student_id===student.id)));
     const urgency=dueOn===null?'unknown':dueOn<today?'overdue':dueOn<=soonUntil?'soon':'normal';
     return {student,purchased,used:cumulativeUsed,currentUsed,pending,remaining,nextLesson:upcoming[0]?.lesson_date??null,renewalLesson,awaitingDecision,dueOn,urgency,baseDue,deferral,overridden:!!override};
   }).sort((a,b)=>{
@@ -81,7 +83,7 @@ export default async function PrivateReceipts({month,canApprove=false,query='',s
   const received=packages.filter(row=>row.paid_on.startsWith(month)).reduce((sum,row)=>sum+Number(row.amount),0);
   return <section className={styles.block}>
     <h2 className={styles.blockTitle}>1:1 · 4회 결제 관리</h2>
-    <p>첫 수업일의 매월 같은 날짜를 기준으로 하루 전을 납부 예정일로 계산합니다. 4회 수강권 사용 횟수는 출결 기록으로 집계합니다.</p>
+    <p>첫 수업 당일을 매월 납부 기준일로 사용합니다. 변경한 예정일과 승인된 연기일은 이후 월에도 적용됩니다. 4회 수강권 사용 횟수는 출결 기록으로 집계합니다.</p>
     <div className={styles.metrics}>
       <div>이번 달 실제 입금<strong>{received.toLocaleString('ko-KR')}원</strong></div>
       <div>기한 초과<strong>{rows.filter(row=>row.urgency==='overdue').length}명</strong></div>

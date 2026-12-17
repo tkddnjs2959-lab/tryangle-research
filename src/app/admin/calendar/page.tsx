@@ -28,7 +28,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const [studentsResult, sessionsResult, consultationsResult] = await Promise.all([
     client.from('coaching_students').select('id, name, contact, status, first_start_date').neq('status','archived').order('name', { ascending:true }).limit(5000),
     client.from('lesson_sessions').select('student_id, lesson_date').order('lesson_date', { ascending:true }).limit(10000),
-    client.from('coaching_consultations').select('id, student_id, consultation_date, consultation_time, status, teacher, note, follow_up_date, next_action').gte('consultation_date',month+'-01').lte('consultation_date',monthEnd).order('consultation_date', { ascending:true }).limit(5000),
+    client.from('coaching_consultations').select('id, student_id, consultation_date, consultation_time, status, teacher, note, follow_up_date, follow_up_time, next_action').or(`and(consultation_date.gte.${month}-01,consultation_date.lte.${monthEnd}),and(follow_up_date.gte.${month}-01,follow_up_date.lte.${monthEnd})`).order('consultation_date', { ascending:true }).limit(5000),
   ]);
   if (studentsResult.error || sessionsResult.error || consultationsResult.error) throw new Error('달력 정보를 불러오지 못했습니다.');
   const students = studentsResult.data ?? [];
@@ -38,7 +38,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const starts = students.map(s => ({ student:s, date:s.first_start_date ?? earliest.get(s.id) })).filter(x => x.date?.startsWith(month));
   const consultations = (consultationsResult.data ?? []).filter(c => byId.has(c.student_id));
   const events = [
-    ...(kind !== 'start' ? consultations.map(c => ({ id:c.id, date:c.consultation_date, label:byId.get(c.student_id)!.name, type:'상담', detail:c, studentId:c.student_id })) : []),
+    ...(kind !== 'start' ? consultations.filter(c=>c.consultation_date.startsWith(month)).map(c => ({ id:c.id, date:c.consultation_date, label:byId.get(c.student_id)!.name, type:'상담', detail:c, studentId:c.student_id })) : []),
+    ...(kind !== 'start' ? consultations.filter(c=>c.status!=='canceled'&&c.follow_up_date?.startsWith(month)).map(c=>({id:'follow-'+c.id,date:c.follow_up_date!,label:byId.get(c.student_id)!.name,type:'다음 상담',detail:c,studentId:c.student_id})):[]),
     ...(kind !== 'consultation' ? starts.map(x => ({ id:'start-'+x.student.id, date:x.date!, label:x.student.name, type:'첫 수업', detail:null, studentId:x.student.id })) : []),
   ];
   const byDate = new Map<string, typeof events>();
@@ -57,7 +58,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <div style={{ display:'grid', gridTemplateColumns:'repeat(7,minmax(0,1fr))', border:'1px solid #e8dfe5', borderRadius:12, overflow:'hidden', background:'#fff' }}>
         {['일','월','화','수','목','금','토'].map(d => <strong key={d} style={{ textAlign:'center', padding:8, background:'#f9edf4', color:'#4b3040' }}>{d}</strong>)}
         {cells.map((day,i) => { const date = month+'-'+String(day).padStart(2,'0'); return <div key={i} style={{ minHeight:100, minWidth:0, padding:5, borderTop:'1px solid #eee4ea', borderRight:'1px solid #eee4ea', background:day < 1 || day > lastDay ? '#f8f6f7' : date === today ? '#fff8e8' : '#fff' }}>
-          {day >= 1 && day <= lastDay && <><Link href={`/admin/calendar?month=${month}&kind=${kind}&day=${date}`} style={{ fontWeight:700, color:'#372435' }}>{day}</Link><div style={{ display:'grid', gap:3, marginTop:5 }}>{(byDate.get(date) ?? []).map(e => <Link key={e.id} href={`/admin/calendar?month=${month}&kind=${kind}&day=${date}`} style={{ display:'block', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', borderRadius:5, padding:'3px 5px', fontSize:11, background:e.type === '상담' ? '#fbe4f0' : '#e1f1fa', color:'#392b37' }}>{e.type} · {e.label}</Link>)}</div></>}
+          {day >= 1 && day <= lastDay && <><Link href={`/admin/calendar?month=${month}&kind=${kind}&day=${date}`} style={{ fontWeight:700, color:'#372435' }}>{day}</Link><div style={{ display:'grid', gap:3, marginTop:5 }}>{(byDate.get(date) ?? []).map(e => <Link key={e.id} href={`/admin/calendar?month=${month}&kind=${kind}&day=${date}`} style={{ display:'block', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', borderRadius:5, padding:'3px 5px', fontSize:11, background:e.type === '상담' ? '#fbe4f0' : '#e1f1fa', color:'#392b37' }}>{e.type} · {e.label}{e.type==='다음 상담'&&e.detail?.follow_up_time?' '+e.detail.follow_up_time.slice(0,5):''}</Link>)}</div></>}
         </div>; })}
       </div>
     </section>
@@ -66,12 +67,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <div style={{ display:'grid', gap:8 }}>
         {(byDate.get(selectedDay) ?? []).length === 0 && <p>등록된 일정이 없습니다.</p>}
         {(byDate.get(selectedDay) ?? []).map(e => <div key={e.id} style={{ padding:10, border:'1px solid #eadde5', borderRadius:9, background:'#fff' }}>
-          <strong>{e.type} · {e.label}</strong> {e.detail ? <span> {e.detail.consultation_time?.slice(0,5) ?? ''} · {consultationStatus[e.detail.status] ?? e.detail.status} {e.detail.teacher ?? ''}</span> : null}
+          <strong>{e.type} · {e.label}</strong> {e.detail ? <span> {(e.type==='다음 상담'?e.detail.follow_up_time:e.detail.consultation_time)?.slice(0,5) ?? ''} · {e.type==='다음 상담'?'예정':consultationStatus[e.detail.status] ?? e.detail.status} {e.detail.teacher ?? ''}</span> : null}
           {e.detail?.note && <p style={{ whiteSpace:'pre-wrap' }}>{e.detail.note}</p>}
           {e.detail?.next_action && <p>후속 조치: {e.detail.next_action} {e.detail.follow_up_date ?? ''}</p>}
           <Link href={`/admin/coaching?q=${encodeURIComponent(e.label)}`}>학생 상세 보기</Link>
-          {e.detail && <form action={saveConsultation} style={{ display:'flex', gap:6, marginTop:6 }}>
-            {Object.entries({id:e.detail.id,studentId:e.studentId,date:e.date,time:e.detail.consultation_time?.slice(0,5) ?? '',teacher:e.detail.teacher ?? '',note:e.detail.note ?? '',followUpDate:e.detail.follow_up_date ?? '',nextAction:e.detail.next_action ?? ''}).map(([k,v]) => <input key={k} type="hidden" name={k} value={v}/>)}
+          {e.detail && e.type==='상담' && <form action={saveConsultation} style={{ display:'flex', gap:6, marginTop:6 }}>
+            {Object.entries({id:e.detail.id,studentId:e.studentId,date:e.date,time:e.detail.consultation_time?.slice(0,5) ?? '',teacher:e.detail.teacher ?? '',note:e.detail.note ?? '',followUpDate:e.detail.follow_up_date ?? '',followUpTime:e.detail.follow_up_time?.slice(0,5) ?? '',nextAction:e.detail.next_action ?? ''}).map(([k,v]) => <input key={k} type="hidden" name={k} value={v}/>)}
             <select className={styles.input} name="status" defaultValue={e.detail.status} aria-label="상담 상태"><option value="planned">예정</option><option value="done">완료</option><option value="canceled">취소</option></select><button className={styles.btn}>상태 저장</button>
           </form>}
         </div>)}
@@ -85,7 +86,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         <label>시간<input className={styles.input} name="time" type="time"/></label>
         <label>담당<select className={styles.input} name="teacher"><option value="">미정</option><option>이주아 T</option><option>김유리 T</option></select></label>
         <label>상태<select className={styles.input} name="status"><option value="planned">예정</option><option value="done">완료</option><option value="canceled">취소</option></select></label>
-        <label>다음 연락일<input className={styles.input} name="followUpDate" type="date"/></label>
+        <label>다음 상담일<input className={styles.input} name="followUpDate" type="date"/></label>
+        <label>다음 상담 시간<input className={styles.input} name="followUpTime" type="time"/></label>
         <label style={{ gridColumn:'1 / -1' }}>상담 내용<textarea className={styles.input} name="note" maxLength={3000}/></label>
         <label style={{ gridColumn:'1 / -1' }}>후속 조치<input className={styles.input} name="nextAction" maxLength={500}/></label>
         <button className={styles.btn}>상담 저장</button>

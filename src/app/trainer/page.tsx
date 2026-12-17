@@ -96,7 +96,8 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
             <input type="hidden" name="studentId" value={selected.id}/>
             <label>상담일<input className={styles.input} type="date" name="date" defaultValue={today()} required/></label>
             <label>시간<input className={styles.input} type="time" name="time"/></label>
-            <label>다음 연락일<input className={styles.input} type="date" name="followUpDate"/></label>
+            <label>다음 상담일<input className={styles.input} type="date" name="followUpDate"/></label>
+            <label>다음 상담 시간<input className={styles.input} type="time" name="followUpTime"/></label>
             <label style={{gridColumn:'1 / -1'}}>상담 내용<textarea className={styles.input} name="note" maxLength={3000} rows={4} required/></label>
             <label style={{gridColumn:'1 / -1'}}>후속 조치<input className={styles.input} name="nextAction" maxLength={500}/></label>
             <button className={styles.btn} type="submit">상담 내용 저장</button>

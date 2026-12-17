@@ -1,9 +1,10 @@
 'use server';
+import { getRecurringTuitionDue } from '@/lib/tuition-recurring-server';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/supabase';
 import { requireLearning, validDate, uuid } from '@/lib/learning';
 import { currentAdminIdentity } from '@/lib/admin-auth';
-import { nextPrivateDue } from '@/lib/private-tuition';
+import { nextPrivateDue, privateCycle } from '@/lib/private-tuition';
 
 function refresh(){
   revalidatePath('/admin/operations/receipts');
@@ -21,14 +22,15 @@ export async function requestPrivateDeferral(form:FormData){
   const student=await client.from('coaching_students').select('id,lesson_plan,first_start_date,homeroom_teacher,assistant_teacher').eq('id',studentId).single();
   if(student.error||!student.data||!['one_lead','one_team'].includes(student.data.lesson_plan)||(!me.admin&&![student.data.homeroom_teacher,student.data.assistant_teacher].includes(me.teacher)))throw new Error('담당 1:1 학생만 요청할 수 있습니다.');
   const latest=await client.from('lesson_packages').select('starts_on').eq('student_id',studentId).order('starts_on',{ascending:false}).limit(1).maybeSingle();
-  if(latest.error||nextPrivateDue(student.data.first_start_date,latest.data?.starts_on)!==due)throw new Error('납부 예정일이 변경되었습니다. 다시 조회해 주세요.');
-  const override=await client.from('tuition_due_overrides').select('due_on').eq('student_id',studentId).eq('kind','private').eq('cycle_on',due).maybeSingle();
-  if(override.error||requested<=(override.data?.due_on??due))throw new Error('현재 납부 예정일 이후의 연기일을 선택해 주세요.');
+  if(latest.error||privateCycle(student.data.first_start_date,latest.data?.starts_on)!==due)throw new Error('납부 예정일이 변경되었습니다. 다시 조회해 주세요.');
+  const effective=await getRecurringTuitionDue(studentId,'private',due,nextPrivateDue(student.data.first_start_date,latest.data?.starts_on));
   const admin=await currentAdminIdentity();
   const owner=admin?.role==='owner';
   const existing=await client.from('private_tuition_deferrals').select('id,status,original_due_on').eq('student_id',studentId).eq('due_on',due).maybeSingle();
   if(existing.error||existing.data&&(existing.data.status==='pending'||(existing.data.status==='approved'&&!owner)))throw new Error('이미 처리 중이거나 승인된 연기 요청이 있습니다.');
-  const values={original_due_on:override.data?.due_on??(existing.data?.status==='approved'?existing.data.original_due_on:null)??due,requested_due_on:requested,reason,status:owner?'approved':'pending',requested_by:(me.admin?'admin:':'trainer:')+me.id,decided_by:owner?admin.accountId:null,decided_at:owner?new Date().toISOString():null};
+  const original=(existing.data?.status==='approved'?existing.data.original_due_on:null)??effective;
+  if(!original||requested<=original)throw new Error('현재 납부 예정일 이후의 연기일을 선택해 주세요.');
+  const values={original_due_on:original,requested_due_on:requested,reason,status:owner?'approved':'pending',requested_by:(me.admin?'admin:':'trainer:')+me.id,decided_by:owner?admin.accountId:null,decided_at:owner?new Date().toISOString():null};
   const saved=existing.data
     ?await client.from('private_tuition_deferrals').update(values).eq('id',existing.data.id).eq('status',existing.data.status)
     :await client.from('private_tuition_deferrals').insert({student_id:studentId,due_on:due,...values});

@@ -1,4 +1,5 @@
 'use server';
+import { getRecurringTuitionDue } from '@/lib/tuition-recurring-server';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { signInTrainer, signOutTrainer, trainerIdentity, passwordHash, verifyTrainerPassword } from '@/lib/trainer-auth';
@@ -65,9 +66,7 @@ export async function trainerRequestMonthlyDeferral(form: FormData) {
   const student=await client.from('coaching_students').select('id,lesson_plan,homeroom_teacher,assistant_teacher,monthly_tuition,status,first_start_date').eq('id',studentId).or('homeroom_teacher.eq.'+identity.teacherName+',assistant_teacher.eq.'+identity.teacherName).single();
   if(student.error||!student.data||student.data.status==='archived'||!['pair_once','pair_twice'].includes(student.data.lesson_plan??'')) throw new Error('담당 2:1 학생만 연기 요청을 제출할 수 있습니다.');
   const due=monthlyDueForMonth(await monthlyStartForStudent(student.data),month);
-  const override=await client.from('tuition_due_overrides').select('due_on').eq('student_id',studentId).eq('kind','pair').eq('cycle_on',month+'-01').maybeSingle();
-  if(override.error)throw new Error('납부 예정일을 조회하지 못했습니다.');
-  const effective=override.data?.due_on??due;
+  const effective=await getRecurringTuitionDue(studentId,'pair',month+'-01',due);
   if(!effective||!validDate(requestedDueOn)||requestedDueOn<=effective)throw new Error('학생별 납부 예정일 이후로 연기일을 선택해 주세요.');
   const existing=await client.from('coaching_monthly_registrations').select('id,paid_date,deferral_status').eq('student_id',studentId).eq('service_month',month+'-01').maybeSingle();
   if(existing.error)throw new Error('월 수납 기록을 확인하지 못했습니다.');
@@ -107,9 +106,10 @@ export async function trainerSaveConsultation(form: FormData) {
   const time = String(form.get('time') ?? '');
   const note = String(form.get('note') ?? '').trim();
   const followUpDate = String(form.get('followUpDate') ?? '');
+  const followUpTime = String(form.get('followUpTime') ?? '');
   const nextAction = String(form.get('nextAction') ?? '').trim();
   if (!uuid(studentId)) throw new Error('학생을 확인해 주세요.');
-  if (!validDate(date) || (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) || (followUpDate && !validDate(followUpDate))) throw new Error('상담 날짜와 시간을 확인해 주세요.');
+  if (!validDate(date) || (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) || (followUpDate && !validDate(followUpDate)) || (followUpTime && (!followUpDate || !/^([01]\d|2[0-3]):[0-5]\d$/.test(followUpTime)))) throw new Error('상담 날짜와 시간을 확인해 주세요.');
   if (!note || note.length > 3000 || nextAction.length > 500) throw new Error('상담 내용과 후속 조치를 확인해 주세요.');
   const client = db();
   const student = await client.from('coaching_students').select('id,status').eq('id', studentId).or(`homeroom_teacher.eq.${identity.teacherName},assistant_teacher.eq.${identity.teacherName}`).neq('status','archived').maybeSingle();
@@ -122,6 +122,7 @@ export async function trainerSaveConsultation(form: FormData) {
     teacher: identity.teacherName,
     note,
     follow_up_date: followUpDate || null,
+    follow_up_time: followUpTime || null,
     next_action: nextAction || null,
   });
   if (result.error) throw new Error('상담 내용을 저장하지 못했습니다.');

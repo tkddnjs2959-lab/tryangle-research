@@ -39,10 +39,18 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
   if (starts.error) throw new Error('수강 시작일을 조회하지 못했습니다.');
   const startDates = new Map<string, string>();
   for (const row of starts.data ?? []) if (!startDates.has(row.student_id)) startDates.set(row.student_id, row.lesson_date);
-  const consultationResult = ids.length ? await db().from('coaching_consultations').select('id, student_id, consultation_date, consultation_time, status, teacher, note, follow_up_date, next_action').in('student_id', ids).order('consultation_date', { ascending: false }).limit(3000) : { data: [], error: null };
+  const consultationResult = ids.length ? await db().from('coaching_consultations').select('id, student_id, consultation_date, consultation_time, status, teacher, note, follow_up_date, follow_up_time, next_action').in('student_id', ids).order('consultation_date', { ascending: false }).limit(3000) : { data: [], error: null };
   if (consultationResult.error) throw new Error('상담 기록을 조회하지 못했습니다.');
   const consultationsByStudent = new Map<string, typeof consultationResult.data>();
   for (const row of consultationResult.data ?? []) consultationsByStudent.set(row.student_id, [...(consultationsByStudent.get(row.student_id) ?? []), row]);
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+  const upcomingResult=ids.length?await db().from('coaching_consultations').select('student_id,consultation_date,consultation_time,status,follow_up_date,follow_up_time').in('student_id',ids).neq('status','canceled').or(`follow_up_date.gte.${today},and(status.eq.planned,consultation_date.gte.${today})`).limit(10000):{data:[],error:null};
+  if(upcomingResult.error)throw new Error('다음 상담 일정을 조회하지 못했습니다.');
+  const upcoming=new Map<string,{date:string;time:string|null}>();
+  for(const c of upcomingResult.data??[]){
+    const candidates=[...(c.status==='planned'&&c.consultation_date>=today?[{date:c.consultation_date,time:c.consultation_time}]:[]),...(c.follow_up_date&&c.follow_up_date>=today?[{date:c.follow_up_date,time:c.follow_up_time}]:[])];
+    for(const candidate of candidates){const old=upcoming.get(c.student_id);if(!old||(candidate.date+(candidate.time??'99'))<(old.date+(old.time??'99')))upcoming.set(c.student_id,candidate);}
+  }
   const pageCount = Math.max(1, Math.ceil(result.total / result.pageSize));
 
   return (
@@ -85,6 +93,7 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
                     .join(' · ')}
                 </span>
                 <span className={styles.meta}>수강 시작 {s.firstStartDate ?? startDates.get(s.id) ?? '미배정'} · 월 수강료 {s.monthlyTuition === null ? '미설정' : s.monthlyTuition.toLocaleString('ko-KR') + '원'}</span>
+                <span className={styles.meta}>다음 상담 {upcoming.has(s.id)?`${upcoming.get(s.id)!.date} ${upcoming.get(s.id)!.time?.slice(0,5)??'시간 미정'}`:'예정 없음'}</span>
                 {s.actor && <span className={styles.linkTag}>퍼스널 브랜딩 연동</span>}
               </div>
 
