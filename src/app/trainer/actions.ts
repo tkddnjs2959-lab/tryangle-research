@@ -74,7 +74,7 @@ export async function trainerRequestMonthlyDeferral(form: FormData) {
   if(existing.data?.paid_date)throw new Error('이미 납부 처리된 달은 연기 요청을 할 수 없습니다.');
   if(existing.data?.deferral_status==='approved')throw new Error('승인된 연기는 대표 계정에서 변경해 주세요.');
   if(existing.data?.deferral_status==='pending')throw new Error('대표 계정의 기존 연기 요청 승인을 기다려 주세요.');
-  const values={deferral_requested_due_on:requestedDueOn,deferral_reason:reason,deferral_status:'pending',deferral_decided_at:null,deferral_decided_by:null,updated_at:new Date().toISOString()};
+  const values={deferral_original_due_on:effective,deferral_requested_due_on:requestedDueOn,deferral_reason:reason,deferral_status:'pending',deferral_decided_at:null,deferral_decided_by:null,updated_at:new Date().toISOString()};
   const saved=existing.data
     ? await client.from('coaching_monthly_registrations').update(values).eq('id',existing.data.id)
     : await client.from('coaching_monthly_registrations').insert({student_id:studentId,service_month:month+'-01',lesson_plan:student.data.lesson_plan,teacher:student.data.homeroom_teacher,tuition:student.data.monthly_tuition,...values});

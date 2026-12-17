@@ -26,9 +26,9 @@ export async function requestPrivateDeferral(form:FormData){
   if(override.error||requested<=(override.data?.due_on??due))throw new Error('현재 납부 예정일 이후의 연기일을 선택해 주세요.');
   const admin=await currentAdminIdentity();
   const owner=admin?.role==='owner';
-  const existing=await client.from('private_tuition_deferrals').select('id,status').eq('student_id',studentId).eq('due_on',due).maybeSingle();
+  const existing=await client.from('private_tuition_deferrals').select('id,status,original_due_on').eq('student_id',studentId).eq('due_on',due).maybeSingle();
   if(existing.error||existing.data&&(existing.data.status==='pending'||(existing.data.status==='approved'&&!owner)))throw new Error('이미 처리 중이거나 승인된 연기 요청이 있습니다.');
-  const values={requested_due_on:requested,reason,status:owner?'approved':'pending',requested_by:(me.admin?'admin:':'trainer:')+me.id,decided_by:owner?admin.accountId:null,decided_at:owner?new Date().toISOString():null};
+  const values={original_due_on:override.data?.due_on??(existing.data?.status==='approved'?existing.data.original_due_on:null)??due,requested_due_on:requested,reason,status:owner?'approved':'pending',requested_by:(me.admin?'admin:':'trainer:')+me.id,decided_by:owner?admin.accountId:null,decided_at:owner?new Date().toISOString():null};
   const saved=existing.data
     ?await client.from('private_tuition_deferrals').update(values).eq('id',existing.data.id).eq('status',existing.data.status)
     :await client.from('private_tuition_deferrals').insert({student_id:studentId,due_on:due,...values});

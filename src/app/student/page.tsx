@@ -33,7 +33,7 @@ export default async function StudentPage({searchParams}:{searchParams:Promise<{
  const notices=(announcements.data??[]).filter(a=>a.audience==='all'||a.audience==='students'||a.audience==='student'&&a.student_id===me.id||a.audience==='class'&&a.class_id&&classIds.has(a.class_id));
  const plans=tab==='curriculum'&&classIds.size?await client.from('learning_plans').select('class_id,lesson_date,start_time,teacher_name,topic,content,preparation').in('class_id',[...classIds]).gte('lesson_date',first).lt('lesson_date',next).order('lesson_date'):null;
  if(plans?.error)throw new Error('커리큘럼을 불러오지 못했습니다.');
- const recorded=(attendance.data??[]).length,attended=(attendance.data??[]).filter(a=>a.status==='present'||a.status==='late').length;
+ const recorded=(attendance.data??[]).filter(a=>a.status!=='closure').length,attended=(attendance.data??[]).filter(a=>a.status==='present'||a.status==='late').length;
  return <main className={styles.page}><header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>{me.name} 학생 공간</h1></div><form action={studentLogout}><button className={styles.btn}>로그아웃</button></form></header>
  <nav className={styles.tabs}>{[['notices','공지사항'],['schedule','내 시간표'],['attendance','출결'],['curriculum','커리큘럼'],['feedback','피드백'],['profile','내 정보']].map(([key,label])=><Link key={key} href={`/student?tab=${key}&month=${month}`} className={`${styles.tab} ${tab===key?styles.tabOn:''}`}>{label}</Link>)}</nav>
  {['schedule','attendance','curriculum'].includes(tab??'')&&<form><input type="hidden" name="tab" value={tab}/><label>조회 월 <input type="month" name="month" defaultValue={month}/></label><button className={styles.btn}>조회</button></form>}

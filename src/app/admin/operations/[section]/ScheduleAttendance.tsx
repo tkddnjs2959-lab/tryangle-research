@@ -26,7 +26,6 @@ export default function ScheduleAttendance({sessionId,name}:{sessionId:string;na
  },[open,sessionId]);
  return <>
    <button type="button" onClick={()=>show(null)}>{name} · 출결</button>{' '}
-   <button type="button" onClick={()=>show('closure')} style={{border:'1px solid #a75b16',borderRadius:6,padding:'4px 8px',color:'#83430a',background:'#fff4dc'}}>휴강</button>
    {open&&<div role="presentation" onClick={()=>setOpen(false)} style={{position:'fixed',inset:0,zIndex:110,background:'rgba(0,0,0,.65)',display:'grid',placeItems:'center',padding:12}}>
      <section role="dialog" aria-modal="true" aria-label={name+' 출결'} onClick={e=>e.stopPropagation()} style={{background:'white',color:'#241521',padding:24,borderRadius:12,width:'min(420px,100%)'}}>
        <h2>{name} 출결</h2>

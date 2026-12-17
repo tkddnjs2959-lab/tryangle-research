@@ -1,0 +1,2 @@
+alter table public.coaching_monthly_registrations add column deferral_original_due_on date;
+alter table public.private_tuition_deferrals add column original_due_on date;
