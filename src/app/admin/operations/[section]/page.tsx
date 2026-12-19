@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import ScheduleBoard from './ScheduleBoard';
+import OperationsTasks from './OperationsTasks';
 import CostLedger from './CostLedger';
 import MonthlyManagement from './MonthlyManagement';
 import PrivateReceipts from './PrivateReceipts';
@@ -71,7 +72,7 @@ export default async function Page({ params, searchParams }: {
   const estimatedRevenue = priced.filter(row => row.lesson_date >= today).reduce((sum, row) => sum + Number(row.amount) / Number(row.count), 0);
   return <main className={styles.page}>
     <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>{sections[section]}</h1></div></header>
-    <AdminTabs active={section}/>
+    <AdminTabs active={section}/>{identity.role==='owner'&&(section==='schedule'||section==='receipts')&&<OperationsTasks/>}
     <div className={styles.searchForm} style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
       <Link className={styles.btn} href={`/admin/operations/${section}?month=${previousMonth}${receiptTab}`} aria-label="이전 달">‹</Link>
       <strong>{month.slice(0,4)}년 {Number(month.slice(5))}월</strong>

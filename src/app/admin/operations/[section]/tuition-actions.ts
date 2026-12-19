@@ -50,7 +50,6 @@ export async function decideMonthlyDeferral(form: FormData) {
   }
   const result=await db().from('coaching_monthly_registrations').update({deferral_status:decision,deferral_decided_at:new Date().toISOString(),deferral_decided_by:identity.accountId,updated_at:new Date().toISOString()}).eq('id',id).eq('deferral_status','pending');
   if(result.error)throw new Error('연기 요청 처리를 저장하지 못했습니다.');
-  if(approvedKey){const cleared=await db().from('tuition_due_overrides').delete().eq('student_id',approvedKey.student_id).eq('kind','pair').eq('cycle_on',approvedKey.cycle_on);if(cleared.error)throw new Error('기존 예정일 설정을 정리하지 못했습니다.');}
   revalidatePath('/admin/operations/receipts'); revalidatePath('/trainer');
 }
 
@@ -73,7 +72,5 @@ export async function approveMonthlyDeferralDirect(form:FormData){
  const saved=existing.data?await client.from('coaching_monthly_registrations').update(values).eq('id',existing.data.id).is('paid_date',null)
   :await client.from('coaching_monthly_registrations').insert({student_id:studentId,service_month:month+'-01',lesson_plan:student.data.lesson_plan,teacher:student.data.homeroom_teacher,tuition:student.data.monthly_tuition,...values});
  if(saved.error)throw new Error('연기를 저장하지 못했습니다.');
- const cleared=await client.from('tuition_due_overrides').delete().eq('student_id',studentId).eq('kind','pair').eq('cycle_on',month+'-01');
- if(cleared.error)throw new Error('기존 예정일 설정을 정리하지 못했습니다.');
  revalidatePath('/admin/operations/receipts');revalidatePath('/trainer');
 }

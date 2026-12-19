@@ -19,7 +19,7 @@ export default async function TrainerPrivateDeferrals({students}:{students:{id:s
  const records=(d.data??[]) as (PrivateDeferral&{student_id:string})[];
  return <section><h3>1:1 납부 연기 요청</h3>{list.map(student=>{
   const schedule=privatePaymentSchedule(student.first_start_date,(p.data??[]).filter(x=>x.student_id===student.id),(s.data??[]).filter(x=>x.student_id===student.id),attendance);
-  const due=privateEffectiveDue(schedule.cycle,schedule.due,(o.data??[]).filter(x=>x.student_id===student.id),records.filter(x=>x.student_id===student.id));
-  return <details key={student.id}><summary>{student.name} · {due??'4회차 일정 미확인'}</summary><PrivateDeferralForm studentId={student.id} dueOn={schedule.cycle} record={records.find(x=>x.student_id===student.id&&x.due_on===schedule.cycle)}/></details>;
+  const due=privateEffectiveDue(schedule.cycle,schedule.due,(o.data??[]).filter(x=>x.student_id===student.id),records.filter(x=>x.student_id===student.id),schedule.legacyCycle);
+  return <details key={student.id}><summary>{student.name} · {due??'4회차 일정 미확인'}</summary><PrivateDeferralForm studentId={student.id} dueOn={schedule.cycle} record={records.find(x=>x.student_id===student.id&&(x.due_on===schedule.cycle||x.due_on===schedule.legacyCycle))}/></details>;
  })}</section>;
 }

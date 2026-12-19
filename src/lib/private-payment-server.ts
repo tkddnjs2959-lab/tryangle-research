@@ -13,9 +13,9 @@ export async function loadPrivatePaymentSchedule(studentId:string,first:string|n
  const schedule=privatePaymentSchedule(first,p.data??[],s.data??[],new Map((a.data??[]).map(x=>[x.session_id,x])));
  if(!schedule.cycle)return {...schedule,effectiveDue:schedule.due};
  const [o,d]=await Promise.all([
-  db().from('tuition_due_overrides').select('cycle_on,due_on').eq('student_id',studentId).eq('kind','private').eq('cycle_on',schedule.cycle).limit(1),
-  db().from('private_tuition_deferrals').select('due_on,requested_due_on,status').eq('student_id',studentId).eq('due_on',schedule.cycle).limit(1)
+  db().from('tuition_due_overrides').select('cycle_on,due_on').eq('student_id',studentId).eq('kind','private').in('cycle_on',[schedule.cycle,schedule.legacyCycle].filter((v):v is string=>Boolean(v))).limit(1),
+  db().from('private_tuition_deferrals').select('due_on,requested_due_on,status').eq('student_id',studentId).in('due_on',[schedule.cycle,schedule.legacyCycle].filter((v):v is string=>Boolean(v))).limit(1)
  ]);
  if(o.error||d.error)throw new Error('납부일 설정을 조회하지 못했습니다.');
- return {...schedule,effectiveDue:privateEffectiveDue(schedule.cycle,schedule.due,o.data??[],d.data??[])};
+ return {...schedule,effectiveDue:privateEffectiveDue(schedule.cycle,schedule.due,o.data??[],d.data??[],schedule.legacyCycle)};
 }

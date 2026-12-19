@@ -34,7 +34,6 @@ export async function requestPrivateDeferral(form:FormData){
     ?await client.from('private_tuition_deferrals').update(values).eq('id',existing.data.id).eq('status',existing.data.status)
     :await client.from('private_tuition_deferrals').insert({student_id:studentId,due_on:due,...values});
   if(saved.error)throw new Error('연기 요청을 저장하지 못했습니다.');
-  if(owner){const cleared=await client.from('tuition_due_overrides').delete().eq('student_id',studentId).eq('kind','private').eq('cycle_on',due);if(cleared.error)throw new Error('기존 예정일 설정을 정리하지 못했습니다.');}
   refresh();
 }
 export async function decidePrivateDeferral(form:FormData){
@@ -44,6 +43,5 @@ export async function decidePrivateDeferral(form:FormData){
   if(!uuid(id)||!['approved','rejected'].includes(status))throw new Error('요청을 확인해 주세요.');
   const r=await db().from('private_tuition_deferrals').update({status,decided_by:owner.accountId,decided_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('id,student_id,due_on').maybeSingle();
   if(r.error||!r.data)throw new Error('이미 처리되었거나 요청을 찾을 수 없습니다.');
-  if(status==='approved'){const cleared=await db().from('tuition_due_overrides').delete().eq('student_id',r.data.student_id).eq('kind','private').eq('cycle_on',r.data.due_on);if(cleared.error)throw new Error('기존 예정일 설정을 정리하지 못했습니다.');}
   refresh();
 }

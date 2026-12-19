@@ -1,5 +1,6 @@
 import { db } from '@/lib/supabase';
 import Link from 'next/link';
+import { tuitionUrgency } from '@/lib/tuition-urgency';
 import { privatePaymentSchedule, privateEffectiveDue } from '@/lib/private-payment-schedule';
 import PrivateDeferralForm, { type PrivateDeferral } from '@/app/learning/PrivateDeferralForm';
 import ReceiptHistory from './ReceiptHistory';
@@ -49,9 +50,9 @@ export default async function PrivateReceipts({month,canApprove=false,query='',s
     const renewalLesson=remaining===1?upcoming[0]?.lesson_date??null:upcoming[Math.max(remaining-1,0)]?.lesson_date??null;
     const schedule=privatePaymentSchedule(student.first_start_date,ordered,studentSessions,attendanceDetails);
     const baseDue=schedule.cycle;
-    const deferral=(deferralsResult.data??[]).find(r=>r.student_id===student.id&&r.due_on===baseDue) as PrivateDeferral|undefined;
-    const override=(overridesResult.data??[]).find(r=>r.student_id===student.id&&r.cycle_on===baseDue);
-    const dueOn=privateEffectiveDue(baseDue,schedule.due,(overridesResult.data??[]).filter(r=>r.student_id===student.id),(deferralsResult.data??[]).filter(r=>r.student_id===student.id));
+    const deferral=(deferralsResult.data??[]).find(r=>r.student_id===student.id&&(r.due_on===baseDue||r.due_on===schedule.legacyCycle)) as PrivateDeferral|undefined;
+    const override=(overridesResult.data??[]).find(r=>r.student_id===student.id&&(r.cycle_on===baseDue||r.cycle_on===schedule.legacyCycle));
+    const dueOn=privateEffectiveDue(baseDue,schedule.due,(overridesResult.data??[]).filter(r=>r.student_id===student.id),(deferralsResult.data??[]).filter(r=>r.student_id===student.id),schedule.legacyCycle);
     const urgency=dueOn===null?'unknown':dueOn<today?'overdue':dueOn<=soonUntil?'soon':'normal';
     return {student,purchased,used:cumulativeUsed,currentUsed,pending,remaining,nextLesson:upcoming[0]?.lesson_date??null,renewalLesson,awaitingDecision,dueOn,urgency,baseDue,deferral,projected:schedule.projected,overridden:!!override};
   }).sort((a,b)=>{
@@ -110,7 +111,7 @@ export default async function PrivateReceipts({month,canApprove=false,query='',s
       <span>{filtered.length}명 / 전체 {rows.length}명</span>
     </form>
     {!filtered.length&&<p>조건에 맞는 학생이 없습니다.</p>}
-    {filtered.map(({student,purchased,used,currentUsed,pending,remaining,nextLesson,renewalLesson,awaitingDecision,dueOn,urgency,baseDue,deferral,overridden,projected})=><details key={student.id} style={{padding:12,borderBottom:'1px solid #eadde5',background:urgency==='overdue'?'#fff0f0':urgency==='soon'?'#fff8e8':undefined,color:urgency==='overdue'?'#a61b1b':undefined}}>
+    {filtered.map(({student,purchased,used,currentUsed,pending,remaining,nextLesson,renewalLesson,awaitingDecision,dueOn,urgency,baseDue,deferral,overridden,projected})=><details key={student.id} style={{padding:12,borderBottom:'1px solid #eadde5',background:tuitionUrgency(dueOn,today)?.background,color:tuitionUrgency(dueOn,today)?.color}}>
       <summary><strong>{student.name}</strong> · <strong style={{color:urgency==='overdue'?'#b42318':urgency==='soon'?'#9a6700':undefined}}>{dueOn?('납부 예정 '+dueOn+(projected?' · 4회차 예정 기준':'')):'4회차 일정 미확인'}{urgency==='overdue'?' · 기한 초과':urgency==='soon'?' · 7일 이내':''}</strong> · {!purchased.length?'초기 결제 등록 필요':remaining<=0?'결제 필요':remaining===1?'다음 결제 준비':'이용 중'} · {purchased.length?`총 ${used}회차 완료 · 이번 권 ${currentUsed}/4회 · 잔여 ${remaining}회`:'잔여 —'}</summary>
       <p>4회차 기준 납부일 · 첫 수업일 {student.first_start_date??'미등록'} · 차감 결정 대기 {pending}건 · 다음 배정 수업 {nextLesson ?? '없음'}</p>
       <DueDateEditor studentId={student.id} kind="private" cycleOn={baseDue} dueOn={dueOn} overridden={overridden} canEdit={canApprove}/>

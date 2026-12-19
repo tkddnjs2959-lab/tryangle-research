@@ -51,6 +51,12 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   const nextMonth=new Date(`${month}-01T00:00:00Z`);nextMonth.setUTCMonth(nextMonth.getUTCMonth()+1);
   payment={kind:'monthly',label:registration.data?.paid_date?'이번 달 납부 완료':'이번 달 납부 확인 필요',detail:registration.data?.paid_date?`납부일 ${registration.data.paid_date} · 다음 납부 대상 월 ${nextMonth.toISOString().slice(0,7)}`:`납부 대상 월 ${month}`};
  }
+ const [paidPackages,paidMonths]=await Promise.all([
+  db().from('lesson_packages').select('starts_on,paid_on,amount').eq('student_id',id).order('paid_on',{ascending:false}).limit(100),
+  db().from('coaching_monthly_registrations').select('service_month,paid_date,tuition').eq('student_id',id).not('paid_date','is',null).order('paid_date',{ascending:false}).limit(100)
+ ]);
+ if(paidPackages.error||paidMonths.error)return NextResponse.json({error:'결제 이력 조회 실패'},{status:500});
+ const payments=[...(paidPackages.data??[]).map(p=>({date:p.paid_on,label:'1:1 결제',detail:'시작 '+p.starts_on,amount:Number(p.amount)})),...(paidMonths.data??[]).map(p=>({date:p.paid_date!,label:'2:1 결제',detail:p.service_month.slice(0,7)+' 수납분',amount:Number(p.tuition??0)}))];
  const deferrals:{date:string|null;originalDate:string|null;days:number|null;reason:string;status:string}[]=[];
  const addDeferral=(date:string|null,originalDate:string|null,reason:string|null,status:string)=>{
   if(!date)return;
@@ -67,5 +73,5 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   if(requests.error)return NextResponse.json({error:'연기 내역 조회 실패'},{status:500});
   for(const r of requests.data??[])addDeferral(r.deferral_requested_due_on,r.deferral_original_due_on??monthlyDueForMonth(first,r.service_month.slice(0,7)),r.deferral_reason,r.deferral_status);
  }
- return NextResponse.json({lessons:(sessions.data??[]).map((s,index)=>{const a=byId.get(s.id),f=feedbackById.get(s.id);return {id:s.id,date:s.lesson_date,time:s.start_time.slice(0,5),teacher:s.teacher_name,sequence:(sessions.data??[]).length-index,packageRound:privateRounds.get(s.id)??null,completed:a?.deduct===true,status:a?labels[a.status]??a.status:'미기록',reason:a?.reason??'',feedback:f?.body??'',published:f?.published??false};}),summary:{recorded:recorded.length,attended,deferrals,rate:recorded.length?Math.round(attended/recorded.length*100):null,payment}},{headers:{'Cache-Control':'private, no-store'}});
+ return NextResponse.json({lessons:(sessions.data??[]).map((s,index)=>{const a=byId.get(s.id),f=feedbackById.get(s.id);return {id:s.id,date:s.lesson_date,time:s.start_time.slice(0,5),teacher:s.teacher_name,sequence:(sessions.data??[]).length-index,packageRound:privateRounds.get(s.id)??null,completed:a?.deduct===true,status:a?labels[a.status]??a.status:'미기록',reason:a?.reason??'',feedback:f?.body??'',published:f?.published??false};}),summary:{recorded:recorded.length,attended,deferrals,payments,rate:recorded.length?Math.round(attended/recorded.length*100):null,payment}},{headers:{'Cache-Control':'private, no-store'}});
 }

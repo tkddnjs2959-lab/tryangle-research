@@ -35,10 +35,11 @@ export async function saveAttendance(f:FormData){
  if(status==='closure'&&!reason)throw new Error('휴강 사유를 입력해 주세요.');
  if(['present','late','absent'].includes(status)&&lesson.lesson_date>koreanToday())throw new Error('미래 수업의 출결은 확정할 수 없습니다.');
  const decision=value(f,'deduct',10);
- const deduct=['present','late'].includes(status)?true:status==='closure'?false:me.admin&&decision!==''?decision==='yes':null;
+ let deduct=['present','late'].includes(status)?true:status==='closure'?false:me.admin&&decision!==''?decision==='yes':null;
  if(me.admin&&['absent','canceled'].includes(status)&&deduct!==null&&!reason)throw new Error('차감 결정 사유를 입력해 주세요.');
  const old=await db().from('lesson_attendance').select('status,deduct,reason').eq('session_id',lesson.id).maybeSingle();
  if(old.error)throw new Error('기존 출결을 확인하지 못했습니다.');
+ if(me.admin&&decision===''&&old.data?.status===status&&['absent','canceled'].includes(status))deduct=old.data.deduct;
  if(!me.admin&&old.data&&['absent','canceled'].includes(old.data.status)&&old.data.deduct!==null)throw new Error('관리자가 차감을 결정한 출결은 관리자에게 정정을 요청해 주세요.');
  const makeup=value(f,'makeupFor',36);
  if(makeup){
