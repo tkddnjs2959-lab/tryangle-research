@@ -143,8 +143,8 @@ export default async function MonthlyManagement({month, section, query='', statu
         <td className={due?styles.danger:undefined}>{due?due.toLocaleString('ko-KR')+'원':'—'}</td>
         <td><form action={recordTuition} className={styles.receiptDateForm}><input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={month}/><input aria-label={s.name+' 납부일'} type="date" name="paidDate" defaultValue={reg?.paid_date??''}/><button type="submit">저장</button></form></td>
         <td>{reg?.deferral_status==='pending'?<><p>요청 {reg.deferral_requested_due_on}<br/>{reg.deferral_reason}</p><form action={decideMonthlyDeferral} style={{display:'flex',gap:4}}><input type='hidden' name='registrationId' value={reg.id}/>{canApprove&&<><button name='decision' value='approved'>승인</button><button name='decision' value='rejected'>반려</button></>}</form></>:reg?.deferral_status==='approved'?<>승인 · {reg.deferral_requested_due_on}<br/>{reg.deferral_reason}</>:reg?.deferral_status==='rejected'?<>반려 · {reg.deferral_reason}</>:'—'}
-          {canApprove&&rowStatus!=='paid'&&reg?.deferral_status!=='pending'&&<ActionForm action={approveMonthlyDeferralDirect}>
-            <input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={month}/>
+          {canApprove&&dueMonth&&!registration(s.id,dueMonth)?.paid_date&&registration(s.id,dueMonth)?.deferral_status!=='pending'&&<ActionForm action={approveMonthlyDeferralDirect}>
+            <input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={dueMonth??month}/>
             <label>연기일<input type="date" name="requestedDueOn" defaultValue={reg?.deferral_requested_due_on??""} required/></label>
             <label>연기 사유<textarea name="reason" maxLength={500} defaultValue={reg?.deferral_reason??""} required/></label><button>연기 승인 저장</button>
           </ActionForm>}</td>
