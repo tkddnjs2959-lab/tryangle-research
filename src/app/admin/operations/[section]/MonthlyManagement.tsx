@@ -108,7 +108,7 @@ export default async function MonthlyManagement({month, section, query='', statu
     if(days===0)return {level:'today' as const,label:'오늘 납부',bg:'#ffedd5',color:'#9a3412',badge:'#fed7aa'};
     if(days<=3)return {level:'soon' as const,label:`D-${days}`,bg:'#fff1df',color:'#9a3412',badge:'#ffddb0'};
     if(days<=7)return {level:'week' as const,label:`D-${days}`,bg:'#fef9c3',color:'#854d0e',badge:'#fef08a'};
-    return {level:'later' as const,label:`D-${days}`,color:'#1e40af',badge:'#dbeafe'};
+    return null;
   };
   if (section === 'receipts') return <section className={styles.block}>
     <h2 className={styles.blockTitle}>2:1 월별 수납 관리</h2>
@@ -143,11 +143,11 @@ export default async function MonthlyManagement({month, section, query='', statu
         <td className={due?styles.danger:undefined}>{due?due.toLocaleString('ko-KR')+'원':'—'}</td>
         <td><form action={recordTuition} className={styles.receiptDateForm}><input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={month}/><input aria-label={s.name+' 납부일'} type="date" name="paidDate" defaultValue={reg?.paid_date??''}/><button type="submit">저장</button></form></td>
         <td>{reg?.deferral_status==='pending'?<><p>요청 {reg.deferral_requested_due_on}<br/>{reg.deferral_reason}</p><form action={decideMonthlyDeferral} style={{display:'flex',gap:4}}><input type='hidden' name='registrationId' value={reg.id}/>{canApprove&&<><button name='decision' value='approved'>승인</button><button name='decision' value='rejected'>반려</button></>}</form></>:reg?.deferral_status==='approved'?<>승인 · {reg.deferral_requested_due_on}<br/>{reg.deferral_reason}</>:reg?.deferral_status==='rejected'?<>반려 · {reg.deferral_reason}</>:'—'}
-          {canApprove&&dueMonth&&!registration(s.id,dueMonth)?.paid_date&&registration(s.id,dueMonth)?.deferral_status!=='pending'&&<ActionForm action={approveMonthlyDeferralDirect}>
+          {canApprove&&dueMonth&&!registration(s.id,dueMonth)?.paid_date&&registration(s.id,dueMonth)?.deferral_status!=='pending'&&<details style={{minWidth:180}}><summary style={{cursor:'pointer',display:'inline-block',border:'1px solid #ddcbd5',borderRadius:8,padding:'7px 12px',background:'#fff',color:'#5b334b',fontWeight:700}}>납부 연기</summary><div style={{marginTop:10,padding:12,background:'#fff',border:'1px solid #eadde5',borderRadius:10,maxWidth:280}}><ActionForm action={approveMonthlyDeferralDirect}>
             <input type="hidden" name="studentId" value={s.id}/><input type="hidden" name="month" value={dueMonth??month}/>
-            <label>연기일<input type="date" name="requestedDueOn" defaultValue={reg?.deferral_requested_due_on??""} required/></label>
-            <label>연기 사유<textarea name="reason" maxLength={500} defaultValue={reg?.deferral_reason??""} required/></label><button>연기 승인 저장</button>
-          </ActionForm>}</td>
+            <label style={{display:"grid",gap:5,fontWeight:600}}>연기할 납부일<input className={styles.input} type="date" name="requestedDueOn" defaultValue={registration(s.id,dueMonth??month)?.deferral_requested_due_on??""} required/></label>
+            <label style={{display:"grid",gap:5,fontWeight:600}}>연기 사유<textarea className={styles.input} name="reason" rows={3} placeholder="연기 사유를 입력해 주세요" maxLength={500} defaultValue={registration(s.id,dueMonth??month)?.deferral_reason??""} required/></label><button className={styles.btn}>연기 저장</button>
+          </ActionForm></div></details>}</td>
         <td><span className={rowStatus==='unpaid'?styles.danger:undefined}>{label}</span>{count===0&&<small className={styles.receiptMeta}>배정 없음</small>}</td>
       </tr>;})}
     </tbody></table></div>
