@@ -1,0 +1,8 @@
+.statement { max-width:760px; margin:32px auto; padding:32px; background:white; color:#222; font-family:Arial,sans-serif; }
+.statement h1 { font-size:26px; margin-bottom:20px; }
+.statement h2 { margin-top:28px; font-size:17px; }
+.statement table { width:100%; border-collapse:collapse; margin-top:24px; }
+.statement th,.statement td { border:1px solid #ddd; padding:12px 16px; text-align:left; }
+.statement td:last-child,.statement th:last-child { text-align:right; }
+.toolbar { display:flex; justify-content:flex-end; }
+@media print { .toolbar { display:none; } .statement { margin:0; padding:0; max-width:none; } }
