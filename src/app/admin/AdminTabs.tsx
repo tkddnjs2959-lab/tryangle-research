@@ -10,6 +10,7 @@ const groups = [
   { id: 'overview', label: '운영·재무', items: [
     { id: 'dashboard', href: '/admin/dashboard', label: '운영 현황' },
     { id: 'receipts', href: '/admin/operations/receipts', label: '월 수납' },
+    { id: 'revenue', href: '/admin/revenue', label: '매출 분석' },
     { id: 'costs', href: '/admin/operations/costs', label: '비용·수익성' },
     { id: 'closing', href: '/admin/operations/closing', label: '월 마감' },
     { id: 'payroll', href: '/admin/payroll', label: '급여 관리' },
@@ -29,7 +30,7 @@ const groups = [
   ] },
 ] as const;
 
-type ActiveTab = 'payroll' | 'dashboard' | 'receipts' | 'costs' | 'closing' | 'schedule' | 'learning' | 'coaching' | 'accounts' | 'calendar' | 'consultations' | 'notices' | 'class';
+type ActiveTab = 'payroll' | 'revenue' | 'dashboard' | 'receipts' | 'costs' | 'closing' | 'schedule' | 'learning' | 'coaching' | 'accounts' | 'calendar' | 'consultations' | 'notices' | 'class';
 
 export default function AdminTabs({ active }: { active: ActiveTab }) {
   const pathname = usePathname();
