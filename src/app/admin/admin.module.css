@@ -856,3 +856,13 @@
 
 .table .pairDueLater > td { background-color:#eff6ff; color:#1e40af; }
 .table .pairDueUnknown > td { background-color:#f1f5f9; color:#475569; }
+.metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:15px 0; }
+.metrics > div { display:grid; gap:8px; padding:15px; border:1px solid #e8dddf; border-radius:10px; background:#fbf8f9; color:#70646b; font-size:12px; }
+.metrics strong { color:#211b20; font-size:clamp(17px,1.8vw,24px); line-height:1.15; }
+.revenueDetail { margin-top:18px; border:1px solid #e8dddf; border-radius:10px; }
+.revenueDetail > summary { padding:13px 16px; cursor:pointer; font-weight:700; }
+.revenueDetail[open] > summary { border-bottom:1px solid #e8dddf; }
+.revenueDetailTable { max-height:520px; overflow:auto; }
+.revenueDetailTable table { width:100%; min-width:530px; }
+.revenueDetailTable thead th { position:sticky; top:0; z-index:1; background:#f8f6f7; }
+@media(max-width:760px) { .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
