@@ -6,6 +6,7 @@ import AdminTabs from '../admin/AdminTabs';
 import ActionForm from './ActionForm';
 import CurriculumCalendar from './CurriculumCalendar';
 import { ensureRecurringSchedule } from '@/lib/recurring-schedule';
+import { syncLearningClasses } from '@/lib/sync-learning-classes';
 import {saveAttendance} from './actions';
 import { trainerLogout } from '../trainer/actions';
 import ClassManagement from '../admin/coaching/ClassManagement';
@@ -26,16 +27,17 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
  const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
  await ensureRecurringSchedule(month+'-01',end,me.admin?undefined:{teacher:me.teacher??''});
  const client=db();
- const [st,cl,pl,at,pk]=await Promise.all([
+ const [st,pl,at]=await Promise.all([
   readPages((a,b)=>client.from('coaching_students').select('id,name,lesson_plan,monthly_tuition,homeroom_teacher,assistant_teacher').neq('status','archived').order('name').order('id').range(a,b)),
-  client.from('learning_classes').select('*').eq('month',month+'-01').order('name'),
   client.from('learning_plans').select('*').gte('lesson_date',month+'-01').lt('lesson_date',end),
-  readPages((a,b)=>client.from('lesson_attendance').select('*').order('session_id').range(a,b)),
-  null
+  readPages((a,b)=>client.from('lesson_attendance').select('*').order('session_id').range(a,b))
  ]);
- if(st.error||cl.error||pl.error||at.error)throw new Error('수업 운영 자료를 불러오지 못했습니다.');
+ if(st.error||pl.error||at.error)throw new Error('수업 운영 자료를 불러오지 못했습니다.');
  const sessions:Session[]=[];
  for(let offset=0;;offset+=1000){const r=await client.from('lesson_sessions').select('id,student_id,lesson_date,start_time,end_time,teacher_name').order('lesson_date').order('id').range(offset,offset+999);if(r.error)throw new Error('시간표를 불러오지 못했습니다.');sessions.push(...r.data);if(r.data.length<1000)break;}
+ if(me.admin){await syncLearningClasses(month,sessions,st.data??[]);}
+ const cl=await client.from('learning_classes').select('*').eq('month',month+'-01').order('name');
+ if(cl.error)throw new Error('반 배정을 불러오지 못했습니다.');
  const allStudents=st.data??[],students=me.admin?allStudents:allStudents.filter(s=>s.homeroom_teacher===me.teacher||s.assistant_teacher===me.teacher||sessions.some(l=>l.student_id===s.id&&l.teacher_name===me.teacher));
  const names=new Map(students.map(s=>[s.id,s.name]));
  const monthSessions=sessions.filter(s=>s.lesson_date.startsWith(month)&&(me.admin||s.teacher_name===me.teacher));
