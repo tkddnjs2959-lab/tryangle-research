@@ -20,6 +20,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
  const feedbackById=new Map((feedback.data??[]).map(f=>[f.session_id,f]));
  const recorded=(attendance.data??[]).filter(a=>a.status!=='closure');
  const attended=recorded.filter(a=>a.status==='present'||a.status==='late').length;
+ const absent=recorded.filter(a=>a.status==='absent').length;
  const student=await db().from('coaching_students').select('lesson_plan,first_start_date').eq('id',id).single();
  if(student.error)return NextResponse.json({error:'학생 정보 조회 실패'},{status:500});
  const privateRounds=new Map<string,number>();
@@ -73,5 +74,5 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   if(requests.error)return NextResponse.json({error:'연기 내역 조회 실패'},{status:500});
   for(const r of requests.data??[])addDeferral(r.deferral_requested_due_on,r.deferral_original_due_on??monthlyDueForMonth(first,r.service_month.slice(0,7)),r.deferral_reason,r.deferral_status);
  }
- return NextResponse.json({lessons:(sessions.data??[]).map((s,index)=>{const a=byId.get(s.id),f=feedbackById.get(s.id);return {id:s.id,date:s.lesson_date,time:s.start_time.slice(0,5),teacher:s.teacher_name,sequence:(sessions.data??[]).length-index,packageRound:privateRounds.get(s.id)??null,completed:a?.deduct===true,status:a?labels[a.status]??a.status:'미기록',reason:a?.reason??'',feedback:f?.body??'',published:f?.published??false};}),summary:{recorded:recorded.length,attended,deferrals,payments,rate:recorded.length?Math.round(attended/recorded.length*100):null,payment}},{headers:{'Cache-Control':'private, no-store'}});
+ return NextResponse.json({lessons:(sessions.data??[]).map((s,index)=>{const a=byId.get(s.id),f=feedbackById.get(s.id);return {id:s.id,date:s.lesson_date,time:s.start_time.slice(0,5),teacher:s.teacher_name,sequence:(sessions.data??[]).length-index,packageRound:privateRounds.get(s.id)??null,completed:a?.deduct===true,status:a?labels[a.status]??a.status:'미기록',reason:a?.reason??'',feedback:f?.body??'',published:f?.published??false};}),summary:{recorded:recorded.length,attended,absent,deferrals,payments,rate:recorded.length?Math.round(attended/recorded.length*100):null,payment}},{headers:{'Cache-Control':'private, no-store'}});
 }

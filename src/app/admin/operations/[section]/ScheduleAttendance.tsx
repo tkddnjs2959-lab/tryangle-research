@@ -4,9 +4,10 @@ import { useRouter } from 'next/navigation';
 import ActionForm from '@/app/learning/ActionForm';
 import AttendanceStatusFields from '@/app/learning/AttendanceStatusFields';
 import { saveAttendance } from '@/app/learning/actions';
+import QuickAbsenceButton from '@/app/learning/QuickAbsenceButton';
 
 type Data={status:string;deduct:boolean|null;reason:string};
-export default function ScheduleAttendance({sessionId,name}:{sessionId:string;name:string}){
+export default function ScheduleAttendance({sessionId,name,status,lessonPlan}:{sessionId:string;name:string;status?:string;lessonPlan:string|null}){
  const [open,setOpen]=useState(false);
  const [preferred,setPreferred]=useState<string|null>(null);
  const [data,setData]=useState<Data|null>(null);
@@ -25,7 +26,7 @@ export default function ScheduleAttendance({sessionId,name}:{sessionId:string;na
    return()=>{active=false;};
  },[open,sessionId]);
  return <>
-   <button type="button" onClick={()=>show(null)}>{name} · 출결</button>{' '}
+   <button type="button" onClick={()=>show(null)}>{name} · {status==='absent'?'결석':'출결'}</button>{' '}<QuickAbsenceButton sessionId={sessionId} lessonPlan={lessonPlan}/>
    {open&&<div role="presentation" onClick={()=>setOpen(false)} style={{position:'fixed',inset:0,zIndex:110,background:'rgba(0,0,0,.65)',display:'grid',placeItems:'center',padding:12}}>
      <section role="dialog" aria-modal="true" aria-label={name+' 출결'} onClick={e=>e.stopPropagation()} style={{background:'white',color:'#241521',padding:24,borderRadius:12,width:'min(420px,100%)'}}>
        <h2>{name} 출결</h2>
