@@ -4,6 +4,7 @@ import { friendly } from '@/lib/friendly-action';
 import { getRecurringTuitionDue } from '@/lib/tuition-recurring-server';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { destroySession } from '@/lib/admin-auth';
 import { signInTrainer, signOutTrainer, trainerIdentity, passwordHash, verifyTrainerPassword } from '@/lib/trainer-auth';
 import { db } from '@/lib/supabase';
 import { saveAttendance } from '@/app/learning/actions';
@@ -14,6 +15,8 @@ export async function trainerLogin(form: FormData) {
   const id=String(form.get('loginId')??'').trim().toLowerCase();
   const password=String(form.get('password')??'');
   if (!/^[a-z0-9._-]{4,40}$/.test(id) || password.length>128 || !(await signInTrainer(id,password))) redirect('/admin/login?trainer_error=1');
+  // 같은 기기에 남은 대표 로그인이 선생님에게 이어지지 않게 끊는다.
+  await destroySession();
   redirect('/trainer');
 }
 export async function trainerLogout() { await signOutTrainer(); redirect('/admin/login'); }
