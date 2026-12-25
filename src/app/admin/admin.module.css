@@ -751,11 +751,6 @@
 .adminNavItem:hover { color:#8d2752; background:#f4e8ed; }
 .adminNavItemOn,.adminNavItemOn:hover { color:#fff; background:#211b20; }
 @media (max-width:700px) {
-  .adminNavTop { align-items:start; gap:6px; }
-  .adminNavPrimary { flex:1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .adminNavGroup { padding:0 8px; min-height:42px; font-size:12px; border-radius:9px; }
-  .adminNavTop form { padding-top:3px; }
-  .adminNavLogout { padding:8px; font-size:11px; }
   .adminNavSecondary { flex-wrap:nowrap; overflow-x:auto; padding:10px; }
   .adminNavItem { flex:none; min-height:36px; padding:0 12px; font-size:12px; }
 }
@@ -895,6 +890,23 @@ body:has(.page), body:has(.loginPage) { background:#f8f5f4; }
 .receiptDateForm > small { flex-basis:100%; margin:0; }
 .page .receiptDateForm input { flex:1 1 120px; min-width:0; min-height:36px; padding:0 8px; border:1px solid #e8dddf; border-radius:8px; background:#fff; color:#211b20; font:inherit; }
 
+/* ---------- 폰 하단 메뉴 ---------- */
+.bottomNav, .bottomBackdrop { display:none; }
+@media (max-width:700px) {
+  .page:has(.bottomNav) { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+  .adminNavTop, .adminNavSolo { display:none; }
+  .page .adminNavSecondary { border-top:0; }
+  .bottomNav { position:fixed; z-index:40; right:0; bottom:0; left:0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); padding-bottom:env(safe-area-inset-bottom); border-top:1px solid #e8dfe5; background:#fff; }
+  .bottomNav > a, .bottomNav > button { display:grid; place-items:center; min-height:58px; border:0; background:none; color:#70646b; font:inherit; font-size:13px; font-weight:700; text-decoration:none; cursor:pointer; }
+  .bottomNav > [aria-current], .bottomNav > [aria-expanded=true] { color:#b8316a; font-weight:800; box-shadow:inset 0 3px #b8316a; }
+  .bottomMore { position:absolute; right:0; bottom:100%; left:0; display:grid; gap:16px; max-height:70dvh; overflow:auto; padding:18px 16px; border-radius:20px 20px 0 0; background:#fff; }
+  .bottomMore > div { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .bottomMore strong { grid-column:1 / -1; color:#70646b; font-size:13px; }
+  .bottomMore :is(a,button) { display:flex; align-items:center; width:100%; min-height:46px; padding:0 14px; border:1px solid #e8dddf; border-radius:10px; background:#fff; color:#211b20; font:inherit; font-weight:700; text-decoration:none; cursor:pointer; }
+  .bottomMore a[aria-current] { border-color:#b8316a; color:#a7295b; }
+  .bottomBackdrop { position:fixed; z-index:39; inset:0; display:block; border:0; background:#211b2066; }
+}
+
 /* ---------- 시간표 ---------- */
 .boardBar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:12px; }
 .boardNav, .boardTools { display:flex; align-items:center; gap:8px; }
@@ -905,17 +917,7 @@ body:has(.page), body:has(.loginPage) { background:#f8f5f4; }
 .moreMenu { position:relative; }
 .moreMenu > div { position:absolute; z-index:20; right:0; display:grid; gap:8px; width:230px; margin-top:6px; padding:12px; border:1px solid #e8dddf; border-radius:12px; background:#fff; box-shadow:0 12px 30px #211b2022; }
 .moreMenu label { display:grid; gap:5px; color:#70646b; font-size:12px; font-weight:700; }
-.boardStatus p { margin:0 0 12px; font-weight:700; }
-.weekView { overflow-x:auto; }
-.dayView { display:none; }
 .monthView { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; padding:6px; border-radius:12px; background:#fff; }
-.lessonControls { display:grid; gap:8px; justify-items:start; padding-bottom:10px; }
-.lessonControls + .lessonControls { padding-top:10px; border-top:1px dashed #efd8e6; }
-.lessonControls :is(button,select,input) { min-height:32px; padding:3px 9px; border:1px solid #ddcbd5; border-radius:7px; background:#fff; color:#372332; font:inherit; font-size:12px; font-weight:700; }
-.timeChange summary { cursor:pointer; font-size:12px; font-weight:700; }
-.timeChange form { display:grid; gap:8px; margin-top:8px; }
-.timeChange label { display:grid; gap:4px; font-size:12px; font-weight:700; }
-.timeChange small { color:#80576e; }
 
 /* ---------- 상담 달력 ---------- */
 .calGrid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); overflow:hidden; border:1px solid #e8dfe5; border-radius:12px; background:#fff; }
@@ -932,25 +934,14 @@ body:has(.page), body:has(.loginPage) { background:#f8f5f4; }
 @media (max-width:700px) {
   .page :is(input,select,textarea) { font-size:16px; }
   .page .block { padding:16px 14px; }
-  .page .adminNavPrimary { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .page .topbar { margin-bottom:18px; padding-bottom:14px; }
   .page .adminNav { margin-bottom:20px; }
 
-  .weekView { display:none; }
-  .dayView { display:block; }
-  .dayView h2 { margin:16px 0 8px; font-size:17px; }
   .boardBar, .boardNav, .boardTools { width:100%; justify-content:space-between; }
   .boardNav strong { flex:1; }
   .page .iconBtn, .page .miniBtn, .chip { min-height:44px; }
   .page .iconBtn { width:44px; }
   .segment button { min-height:38px; }
-  .dayChips { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
-  .dayChips button { display:grid; justify-items:center; gap:1px; min-height:62px; padding:6px 0; border:1px solid #e8dddf; border-radius:10px; background:#fff; color:#3a2a33; font:inherit; cursor:pointer; }
-  .dayChips small { font-size:11px; }
-  .dayChips b { font-size:16px; }
-  .dayChips .dayToday { border-color:#b8316a; }
-  .dayChips button[aria-pressed=true] { border-color:#211b20; background:#211b20; color:#fff; }
-  .lessonControls :is(button,select,input) { min-height:42px; font-size:14px; }
   .monthView { grid-template-columns:minmax(0,1fr); }
   .monthView .monthPad { display:none; }
 
