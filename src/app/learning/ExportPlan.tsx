@@ -1,4 +1,5 @@
 'use client';
+import plan from './curriculum.module.css';
 type Row={date:string;time:string;teacher:string;content:string};
 const weekdays=['일','월','화','수','목','금','토'];
 const weekStart=(date:string)=>{const d=new Date(`${date}T12:00:00Z`);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)};
@@ -13,35 +14,47 @@ export default function ExportPlan({name,month,notice,rows}:{name:string;month:s
  function download(){
   if(!days.length)return;
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)return;
-  const width=1800,left=170,col=(width-left)/days.length;
-  ctx.font='18px sans-serif';
-  const blocks=weeks.map(week=>{const cells=days.map(day=>wrap(ctx,content(entries(week,day)),col-24));return {week,cells,height:Math.max(125,...cells.map(lines=>lines.length*26+22))};});
-  ctx.font='18px sans-serif';const noticeLines=notice?wrap(ctx,notice,width-90):[];
-  canvas.width=width;canvas.height=145+blocks.reduce((sum,b)=>sum+46+b.height+40,0)+(!notice?30:noticeLines.length*27+75);
+  // 표의 줄과 칸은 화면과 같다. 주마다 모서리가 둥근 표 하나로 그린다.
+  const width=1800,margin=50,left=170,col=(width-margin*2-left)/days.length,gap=22,font='"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  const dateHeight=54,trainerHeight=44,line=30,text=(size:number,weight=400)=>{ctx.font=`${weight} ${size}px ${font}`;};
+  text(20);
+  const blocks=weeks.map(week=>{const cells=days.map(day=>wrap(ctx,content(entries(week,day)),col-48));return {week,cells,height:Math.max(112,...cells.map(lines=>lines.length*line+40))};});
+  const noticeLines=notice?wrap(ctx,notice,width-margin*2-60):[];
+  canvas.width=width;canvas.height=160+blocks.reduce((sum,b)=>sum+dateHeight+b.height+trainerHeight+gap,0)+(notice?noticeLines.length*line+110:28);
   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.fillStyle='#231d20';ctx.font='bold 34px sans-serif';ctx.fillText(name,40,52,width-80);
-  ctx.font='bold 27px sans-serif';ctx.fillText(`${Number(month.slice(5))}월 커리큘럼`,40,96);
-  let y=125;
-  const cell=(x:number,top:number,w:number,h:number,background:string)=>{ctx.fillStyle=background;ctx.fillRect(x,top,w,h);ctx.strokeStyle='#4e474b';ctx.lineWidth=1;ctx.strokeRect(x,top,w,h);};
-  const centered=(value:string,x:number,top:number,w:number,h:number)=>{ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(value,x+w/2,top+h/2,w-20);};
+  ctx.textBaseline='alphabetic';ctx.fillStyle='#b8316a';text(24,700);ctx.fillText(`${Number(month.slice(5))}월 커리큘럼`,margin,62);
+  ctx.fillStyle='#211b20';text(38,800);ctx.fillText(name,margin,112,width-margin*2);
+  let y=145;
+  const fill=(x:number,top:number,w:number,h:number,color:string)=>{ctx.fillStyle=color;ctx.fillRect(x,top,w,h);};
+  const centered=(value:string,x:number,top:number,w:number,h:number,color:string)=>{ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(value,x+w/2,top+h/2,w-20);};
   for(const block of blocks){
-   cell(0,y,left,46,'#e7e4e7');ctx.fillStyle='#231d20';ctx.font='bold 18px sans-serif';centered('교육일',0,y,left,46);
-   days.forEach((day,i)=>{const date=addDays(block.week,(day+6)%7),x=left+i*col;cell(x,y,col,46,'#e7e4e7');ctx.fillStyle='#231d20';ctx.font='bold 18px sans-serif';centered(date.startsWith(month)?`${Number(date.slice(8))}일 (${weekdays[day]})`:'',x,y,col,46);});y+=46;
-   cell(0,y,left,block.height,'#faf9fa');ctx.fillStyle='#231d20';ctx.font='bold 18px sans-serif';centered('트레이닝 내용',0,y,left,block.height);
-   days.forEach((day,i)=>{const x=left+i*col,lines=block.cells[i],lineHeight=26,firstY=y+block.height/2-(lines.length-1)*lineHeight/2;cell(x,y,col,block.height,'#fff');ctx.fillStyle='#231d20';ctx.font='18px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';lines.forEach((line,index)=>ctx.fillText(line,x+col/2,firstY+index*lineHeight,col-24));});y+=block.height;
-   cell(0,y,left,40,'#faf9fa');ctx.fillStyle='#231d20';ctx.font='bold 18px sans-serif';centered('트레이너',0,y,left,40);
-   days.forEach((day,i)=>{const x=left+i*col;cell(x,y,col,40,'#fff');ctx.fillStyle='#231d20';ctx.font='18px sans-serif';centered(entries(block.week,day).map(r=>r.teacher).join(' · '),x,y,col,40);});y+=40;
+   const x0=margin,w=width-margin*2,height=dateHeight+block.height+trainerHeight,body=y+dateHeight,foot=body+block.height;
+   ctx.save();ctx.beginPath();ctx.roundRect(x0,y,w,height,18);ctx.clip();
+   fill(x0,y,w,height,'#fff');fill(x0,y,left,height,'#fbf8f9');fill(x0,y,w,dateHeight,'#fbe9f0');
+   text(18,700);centered('교육일',x0,y,left,dateHeight,'#8c2450');centered('트레이닝 내용',x0,body,left,block.height,'#776a71');centered('트레이너',x0,foot,left,trainerHeight,'#776a71');
+   days.forEach((day,i)=>{
+    const date=addDays(block.week,(day+6)%7),x=x0+left+i*col,items=entries(block.week,day),lines=block.cells[i];
+    if(!items.length)fill(x,body,col,block.height+trainerHeight,'#fcfafb');
+    text(21,800);centered(date.startsWith(month)?`${Number(date.slice(8))}일 (${weekdays[day]})`:'',x,y,col,dateHeight,'#8c2450');
+    text(20);const firstY=body+block.height/2-lines.length*line/2;lines.forEach((value,index)=>centered(value,x,firstY+index*line,col,line,items[0]?.content?'#211b20':'#a3969d'));
+    text(18);centered(items.map(r=>r.teacher).join(' · '),x,foot,col,trainerHeight,'#5e5057');
+   });
+   ctx.strokeStyle='#eadde4';ctx.lineWidth=1.5;ctx.beginPath();
+   ctx.moveTo(x0,body);ctx.lineTo(x0+w,body);ctx.moveTo(x0,foot);ctx.lineTo(x0+w,foot);
+   days.forEach((_,i)=>{const x=x0+left+i*col;ctx.moveTo(x,y);ctx.lineTo(x,y+height);});ctx.stroke();ctx.restore();
+   ctx.strokeStyle='#eadde4';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x0,y,w,height,18);ctx.stroke();
+   y+=height+gap;
   }
-  if(notice){y+=25;ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle='#231d20';ctx.font='bold 20px sans-serif';ctx.fillText('안내',40,y);ctx.font='18px sans-serif';noticeLines.forEach((line,i)=>ctx.fillText(line,40,y+28+i*27,width-80));}
+  if(notice){ctx.fillStyle='#f8f3f5';ctx.beginPath();ctx.roundRect(margin,y,width-margin*2,noticeLines.length*line+68,18);ctx.fill();ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle='#9c2558';text(19,800);ctx.fillText('안내',margin+30,y+38);ctx.fillStyle='#211b20';text(20);noticeLines.forEach((value,i)=>ctx.fillText(value,margin+30,y+72+i*line,width-margin*2-60));}
   canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`${month}-${name}-커리큘럼.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
  }
  function print(){
   if(!days.length)return;const win=window.open('','_blank');if(!win)return;const doc=win.document;doc.title=`${month} ${name} 커리큘럼`;
-  const style=doc.createElement('style');style.textContent='body{font:12px sans-serif;margin:22px;color:#222}h1{font-size:20px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #555;padding:8px;vertical-align:top;white-space:pre-wrap}th{background:#eee}tr{break-inside:avoid}p{white-space:pre-wrap}';doc.head.append(style);
+  const style=doc.createElement('style');style.textContent='body{font:12px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;margin:22px;color:#211b20;print-color-adjust:exact;-webkit-print-color-adjust:exact}h1{font-size:20px}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}td{word-break:keep-all;overflow-wrap:anywhere;border:1px solid #e3d3db;padding:9px;text-align:center;white-space:pre-wrap}td:first-child{width:96px;background:#fbf8f9;color:#776a71;font-weight:700}tr:nth-child(3n+1) td{background:#fbe9f0;color:#8c2450;font-weight:700}tr{break-inside:avoid}tr:not(:nth-child(3n)){break-after:avoid}p{padding:12px;background:#f8f3f5;white-space:pre-wrap}';doc.head.append(style);
   const h=doc.createElement('h1');h.textContent=`${name} · ${Number(month.slice(5))}월 커리큘럼`;doc.body.append(h);
   const table=doc.createElement('table');doc.body.append(table);
   for(const week of weeks){const dateRow=table.insertRow(),label=dateRow.insertCell();label.textContent='교육일';days.forEach(day=>{const date=addDays(week,(day+6)%7),cell=dateRow.insertCell();cell.textContent=date.startsWith(month)?`${Number(date.slice(8))}일 (${weekdays[day]})`:'';});const contentRow=table.insertRow();contentRow.insertCell().textContent='트레이닝 내용';days.forEach(day=>{contentRow.insertCell().textContent=content(entries(week,day));});const trainerRow=table.insertRow();trainerRow.insertCell().textContent='트레이너';days.forEach(day=>{trainerRow.insertCell().textContent=entries(week,day).map(r=>r.teacher).join(' · ');});}
   if(notice){const p=doc.createElement('p');p.textContent=`안내\n${notice}`;doc.body.append(p);}win.focus();win.print();
  }
- return <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button type="button" onClick={download} disabled={!rows.length}>PNG 다운로드</button><button type="button" onClick={print} disabled={!rows.length}>인쇄 / PDF 저장</button></div>;
+ return <div className={plan.exports}><button type="button" className={plan.soft} onClick={download} disabled={!rows.length}>PNG 다운로드</button><button type="button" className={plan.soft} onClick={print} disabled={!rows.length}>인쇄 / PDF 저장</button></div>;
 }

@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { saveStudentPreferences } from './preferences-actions';
 import ActionForm from '@/app/learning/ActionForm';
 import { readableError, unwrap } from '@/lib/action-result';
@@ -40,7 +41,7 @@ export default function StudentDetails({ student, profit = null, account, consul
           <div><h2 style={{ margin:0, fontSize:22 }}>{student.name} 학생 정보</h2><small style={{ color:'#765d6c' }}>기본 정보, 수강 조건, 상담 기록을 한곳에서 확인합니다.</small></div>
           <button type="button" className={styles.btn} onClick={() => { setOpen(false); setTemporaryPassword(null); }}>닫기</button>
         </div>
-        <nav aria-label="학생 상세 구분" style={{display:'flex',gap:8,marginBottom:18}}><button type="button" className={section==='profile'?styles.btn:styles.ghost} onClick={()=>setSection('profile')}>개인정보</button><button type="button" className={section==='attendance'?styles.btn:styles.ghost} onClick={()=>setSection('attendance')}>출결·결제</button></nav>
+        <nav aria-label="학생 상세 구분" style={{display:'flex',gap:8,marginBottom:18}}><button type="button" className={section==='profile'?styles.btn:styles.ghost} onClick={()=>setSection('profile')}>개인정보</button><button type="button" className={section==='attendance'?styles.btn:styles.ghost} onClick={()=>setSection('attendance')}>출결·결제</button><Link href={`/lessons/students/${student.id}`} className={`${styles.btn} ${styles.ghost}`} style={{textDecoration:'none'}}>수업 카드·일지</Link></nav>
         {section==='profile' && <>
         {profit && <StudentProfitSummary profit={profit} />}
         {photoUrl && <img src={photoUrl} alt={`${student.name} 학생 사진`} style={{display:'block',width:'min(100%,420px)',maxHeight:520,objectFit:'contain',margin:'0 auto 20px',borderRadius:12}} />}

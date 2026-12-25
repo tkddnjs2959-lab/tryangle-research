@@ -7,6 +7,8 @@ import { loadAdminTasks } from '@/lib/admin-tasks';
 import { inquiryStage, registeredContacts } from '@/lib/inquiry-stage';
 import { readAll } from '@/lib/read-all';
 import AdminTabs from '../AdminTabs';
+import TodayLessons from '@/app/lessons/TodayLessons';
+import { loadLessonSummary } from '@/lib/lesson-log';
 import TaskBox from './TaskBox';
 import styles from '../admin.module.css';
 import dashboard from './dashboard.module.css';
@@ -22,8 +24,10 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
   const month=/^20\d{2}-(0[1-9]|1[0-2])$/.test(search.month??'')?search.month!:today.slice(0,7);
   const previousMonth=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-2,1)).toISOString().slice(0,7);
   const nextMonthStart=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
-  const [tasks,registrationsResult,packagesResult,studentsResult,sessionsResult,inquiriesResult,workflowResult,firstDatesResult,lastBackup]=await Promise.all([
+  const canEdit=['owner','admin'].includes(identity.role);
+  const [tasks,lessonSummary,registrationsResult,packagesResult,studentsResult,sessionsResult,inquiriesResult,workflowResult,firstDatesResult,lastBackup]=await Promise.all([
     loadAdminTasks(today),
+    canEdit?loadLessonSummary({admin:true,id:identity.accountId,teacher:''},today):undefined,
     readAll((a,b)=>db().from('coaching_monthly_registrations').select('student_id,service_month,paid_date,tuition,lesson_plan').order('id').range(a,b)),
     readAll((a,b)=>db().from('lesson_packages').select('student_id,paid_on,amount').order('id').range(a,b)),
     db().from('coaching_students').select('id,status,contact,lesson_plan,monthly_tuition,first_start_date').limit(1000),
@@ -61,7 +65,8 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
   return <main className={styles.page}>
     <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>홈</h1></div></header>
     <AdminTabs active="dashboard"/>
-    <TaskBox tasks={tasks} canEdit={['owner','admin'].includes(identity.role)} backupDue={lastBackup===null||(lastBackup!==undefined&&Date.now()-Date.parse(lastBackup)>30*86400000)}/>
+    {lessonSummary!==undefined&&<TodayLessons data={lessonSummary} showTeacher/>}
+    <TaskBox tasks={tasks} canEdit={canEdit} backupDue={lastBackup===null||(lastBackup!==undefined&&Date.now()-Date.parse(lastBackup)>30*86400000)}/>
     <div className={dashboard.heading}><h2>{monthLabel} 현황</h2><form className={dashboard.monthForm}><label htmlFor="dashboard-month">조회 월</label><div><input id="dashboard-month" type="month" name="month" defaultValue={month}/><button type="submit">조회</button></div></form></div>
     <div className={dashboard.kpiGrid}>
       <section className={`${dashboard.kpiCard} ${dashboard.primary}`}><span className={dashboard.kpiLabel}>실제 입금</span><strong className={dashboard.kpiValue}>{won(received)}</strong><span className={dashboard.kpiMeta}>1:1 {won(receivedPrivate)} · 2:1 {won(receivedPair)}<br/>전월 대비 {delta>0?'+':''}{won(delta)}</span><Link href={`/admin/revenue?month=${month}`}>손익 보고 보기</Link></section>
