@@ -1020,3 +1020,20 @@ body:has(.page), body:has(.loginPage) { background:#f8f5f4; }
 .payPicker button[aria-pressed=true] { border-color:#b8316a; background:#b8316a; color:#fff; }
 .page .payPicker input { max-width:220px; }
 .payPicker p { margin:0; font-size:13px; }
+
+/* 업체 정보 */
+.vendorSummary { min-height:28px; font-weight:800; cursor:pointer; }
+.vendorSummary + p { margin-top:10px; }
+.vendorList { display:grid; gap:12px; }
+.vendorList > article { min-width:0; padding:16px; border:1px solid #eadde5; border-radius:12px; }
+.vendorHead { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.vendorHead h3 { margin:0; font-size:17px; overflow-wrap:anywhere; }
+.vendorList dl { display:grid; gap:6px; margin:12px 0; }
+.vendorList dl > div { display:grid; grid-template-columns:110px minmax(0,1fr); align-items:baseline; gap:8px; }
+.vendorList dt { color:#70646b; font-size:13px; }
+.vendorList dd { margin:0; font-size:14px; overflow-wrap:anywhere; }
+.vendorList dd a { color:#a7295b; text-decoration:underline; text-underline-offset:3px; }
+.vendorMemo { white-space:pre-wrap; }
+.vendorList details > summary { min-height:28px; color:#5e5057; font-size:13px; font-weight:700; cursor:pointer; }
+.vendorList details[open] > summary { margin-bottom:12px; }
+.vendorDelete { margin-top:12px; justify-self:end; min-height:36px; padding:0 12px; border:1px solid #e8dddf; border-radius:10px; background:#fff; color:#b42318; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }

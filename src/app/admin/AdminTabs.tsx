@@ -26,6 +26,7 @@ const groups = [
     { id: 'revenue', href: '/admin/revenue', label: '손익 보고' },
     { id: 'costs', href: '/admin/operations/costs', label: '비용' },
     { id: 'payroll', href: '/admin/payroll', label: '급여' },
+    { id: 'vendors', href: '/admin/vendors', label: '업체 정보' },
   ] },
   { id: 'settings', label: '설정', items: [
     { id: 'accounts', href: '/admin/accounts', label: '선생님 계정' },
@@ -34,7 +35,7 @@ const groups = [
   ] },
 ] as const;
 
-type ActiveTab = 'payroll' | 'revenue' | 'dashboard' | 'receipts' | 'costs' | 'closing' | 'schedule' | 'learning' | 'coaching' | 'accounts' | 'calendar' | 'consultations' | 'notices' | 'backup' | 'class';
+type ActiveTab = 'vendors' | 'payroll' | 'revenue' | 'dashboard' | 'receipts' | 'costs' | 'closing' | 'schedule' | 'learning' | 'coaching' | 'accounts' | 'calendar' | 'consultations' | 'notices' | 'backup' | 'class';
 
 export default function AdminTabs({ active: tab }: { active: ActiveTab }) {
   // 월 마감 상세는 손익 보고에서, 기수 화면은 학생 메뉴에서 들어간다.
