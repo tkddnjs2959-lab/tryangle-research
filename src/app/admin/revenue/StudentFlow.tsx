@@ -53,17 +53,17 @@ export default async function StudentFlow({ month, today, canEdit }: { month: st
       <div><span>퇴원율</span><strong>{before ? `${Math.round(selected.withdrawn / before * 1000) / 10}%` : '집계 전'}</strong><small>{before ? `지난달 말 재원생 ${before}명 기준` : '지난달 재원생이 없습니다'}</small></div>
     </div>
     <h3>{month.slice(0, 4)}년 월별 변동</h3>
-    <div className={chart.flowChart}>{months.map(row => <a key={row.key} href={`/admin/revenue?month=${row.key}#student-flow`} className={row.key === month ? chart.flowOn : undefined} aria-label={`${Number(row.key.slice(5))}월 신규 ${row.joined}명, 복귀 ${row.returned}명, 휴학 ${row.leave}명, 퇴원 ${row.withdrawn}명${row.enrolled === null ? '' : `, 재원생 ${row.enrolled}명`}`}>
+    <div className={chart.flowChart}>{months.map(row => <Link key={row.key} href={`/admin/revenue?month=${row.key}#student-flow`} className={row.key === month ? chart.flowOn : undefined} aria-label={`${Number(row.key.slice(5))}월 신규 ${row.joined}명, 복귀 ${row.returned}명, 휴학 ${row.leave}명, 퇴원 ${row.withdrawn}명${row.enrolled === null ? '' : `, 재원생 ${row.enrolled}명`}`}>
       <span className={chart.flowIn}><b>{row.joined + row.returned || ''}</b><i style={{ height: `${(row.joined + row.returned) / scale * 80}px` }}/></span>
       <span className={chart.flowOut}><i style={{ height: `${(row.leave + row.withdrawn) / scale * 80}px` }}/><b>{row.leave + row.withdrawn || ''}</b></span>
       <strong>{Number(row.key.slice(5))}월</strong><small>{row.enrolled === null ? '–' : row.enrolled}</small>
-    </a>)}</div>
+    </Link>)}</div>
     <div className={chart.legend}><span><i className={chart.flowInDot}/>신규·복귀</span><span><i className={chart.flowOutDot}/>휴학·퇴원</span><span>맨 아래 숫자는 재원생</span></div>
     <div className={chart.columns}>
       <div><h3>신규·복귀 {arrivals.length}명</h3>{arrivals.length ? <ul className={chart.renewalList}>{arrivals.map(event => <li key={`${event.studentId}-${event.on}`}>{about(event)}<span>{day(event.on)}</span><strong className={event.on > today ? undefined : styles.ok}>{event.on > today ? '예정' : kindNames[event.kind]}</strong></li>)}</ul> : <p>이 달에 새로 온 학생이 없습니다.</p>}</div>
       <div><h3>휴학·퇴원 {departures.length}명</h3>{departures.length ? <ul className={chart.renewalList}>{departures.map(event => <li key={event.changeId}>{about(event)}<span>{day(event.on)}</span><strong className={styles.danger}>{kindNames[event.kind]}</strong>
         <p>{event.reason || '사유를 아직 적지 않았습니다.'}</p>
-        {canEdit && event.changeId && <details><summary>날짜·사유 고치기</summary><ActionForm action={saveStatusChange} reloadOnSuccess className={chart.flowForm}>
+        {canEdit && event.changeId && <details><summary>날짜·사유 고치기</summary><ActionForm action={saveStatusChange} className={chart.flowForm}>
           <input type="hidden" name="id" value={event.changeId}/>
           <label>{kindNames[event.kind]}일<input className={styles.input} type="date" name="date" max={today} defaultValue={event.on} required/></label>
           <label>사유<input className={styles.input} name="reason" maxLength={300} list="leave-reasons" defaultValue={event.reason} placeholder="고르거나 직접 입력"/></label>

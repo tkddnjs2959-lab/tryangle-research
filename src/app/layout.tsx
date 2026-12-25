@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import FinishTransitions from './FinishTransitions';
 
 export const metadata: Metadata = {
   title: '퍼스널 리서치 · TRY앵글',
@@ -27,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body>{children}<FinishTransitions /></body>
     </html>
   );
 }

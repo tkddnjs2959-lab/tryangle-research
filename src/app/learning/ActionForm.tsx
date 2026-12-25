@@ -10,11 +10,9 @@ type Props = {
   style?: CSSProperties;
   /** 새로 추가하는 폼은 저장 후 입력칸을 비운다. 실패하면 입력한 내용을 그대로 둔다. */
   resetOnSuccess?: boolean;
-  /** 자료가 많은 화면은 router.refresh()가 끝나지 않는 때가 있어 전체를 새로 연다. */
-  reloadOnSuccess?: boolean;
 };
 
-export default function ActionForm({ action, children, className, style, resetOnSuccess = false, reloadOnSuccess = false }: Props) {
+export default function ActionForm({ action, children, className, style, resetOnSuccess = false }: Props) {
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -27,8 +25,7 @@ export default function ActionForm({ action, children, className, style, resetOn
         unwrap(await action(form));
         if (resetOnSuccess) target.reset();
         setResult({ ok: true, text: '저장했습니다.' });
-        if (reloadOnSuccess) window.location.reload();
-        else router.refresh();
+        router.refresh();
       } catch (error) {
         setResult({ ok: false, text: readableError(error) });
       }
