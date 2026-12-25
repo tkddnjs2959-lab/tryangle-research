@@ -1,5 +1,6 @@
 'use client';
 import { useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { readableError, unwrap } from '@/lib/action-result';
 import { saveAttendance } from '@/app/learning/actions';
@@ -85,6 +86,7 @@ export function LessonPanel({ lesson, students, attendance, today, locked, weekC
       <span className={board.tag} data-teacher={teachers.indexOf(lesson.teacher)}>{lesson.teacher}</span><span className={board.tag}>{plans[lesson.plan ?? ''] ?? '상품 미정'}</span>{lesson.first && <span className={board.tag}>첫 수업</span>}</div>
       <button type="button" className={board.close} aria-label="닫기" onClick={onClose}>×</button></header>
     <Attendance key={lesson.items.map(item => item.id + (attendance[item.id] ?? '')).join()} lesson={lesson} students={students} attendance={attendance} today={today} onNotify={onNotify}/>
+    <section><h4>수업 준비와 일지</h4><div className={board.actions}><Link href={`/lessons/${lesson.items[0].id}`}>지난 수업 보기·일지 쓰기</Link></div></section>
     <section>
       <h4>수업 바꾸기</h4>
       {locked ? <p>마감된 시간표라 바꿀 수 없습니다.</p> : <div className={board.actions}>

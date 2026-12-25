@@ -32,7 +32,7 @@ export const savePlans = friendly(async (f: FormData) => {
  if(c.error||lessons.error||lessons.data.length!==ids.length||lessons.data.some(l=>!c.data.student_ids.includes(l.student_id)||l.lesson_date.slice(0,7)!==c.data.month.slice(0,7)))throw new Error('시간표가 바뀌었습니다. 새로고침한 뒤 다시 저장해 주세요.');
  if(!me.admin&&lessons.data.some(l=>l.teacher_name!==me.teacher))throw new Error('담당 수업만 수정할 수 있습니다.');
  const now=new Date().toISOString();
- const result=await db().from('learning_plans').upsert(lessons.data.map(l=>({class_id:classId,lesson_date:l.lesson_date,start_time:l.start_time,teacher_name:l.teacher_name,topic:'',content:value(f,`content_${l.id}`),preparation:'',updated_at:now})),{onConflict:'class_id,lesson_date,start_time,teacher_name'});
+ const result=await db().from('learning_plans').upsert(lessons.data.map(l=>({class_id:classId,lesson_date:l.lesson_date,start_time:l.start_time,teacher_name:l.teacher_name,topic:'',content:value(f,`content_${l.id}`).replace(/\r\n/g,'\n'),preparation:'',updated_at:now})),{onConflict:'class_id,lesson_date,start_time,teacher_name'});
  if(result.error)throw new Error('커리큘럼을 저장하지 못했습니다.');refresh();
 });
 export const saveAttendance = friendly(async (f: FormData) => {

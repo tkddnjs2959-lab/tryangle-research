@@ -118,9 +118,10 @@ div.phoneOnly { display:none; }
 .primary:hover { background:#ab3266; }
 .primary:disabled { background:#eee6e9; color:#70646b; cursor:default; }
 .actions { display:grid; gap:7px; }
-.actions button { min-height:42px; padding:0 12px; border:1px solid #ddcbd5; border-radius:9px; background:#fff; color:#3a2a33; font:inherit; font-size:13.5px; font-weight:700; text-align:left; cursor:pointer; }
-.actions button:hover { border-color:#b8316a; background:#f9eef2; }
+.actions :is(button,a) { min-height:42px; padding:0 12px; border:1px solid #ddcbd5; border-radius:9px; background:#fff; color:#3a2a33; font:inherit; font-size:13.5px; font-weight:700; text-align:left; cursor:pointer; }
+.actions :is(button,a):hover { border-color:#b8316a; background:#f9eef2; }
 .actions button:disabled { opacity:.5; }
+.actions a { display:flex; align-items:center; text-decoration:none; }
 .actions .danger { border-color:#eab6b2; color:#b42318; }
 .actions label { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:10px; color:#5e5057; font-size:13px; font-weight:700; }
 .fact { display:flex; justify-content:space-between; }

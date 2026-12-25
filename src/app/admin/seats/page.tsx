@@ -41,8 +41,8 @@ export default async function SeatsPage() {
     groups.set(key, [...(groups.get(key) ?? []), seat]);
   }
   const sorted = [...groups.values()].sort((a, b) => (weekdayOf(a[0].date) + 6) % 7 - (weekdayOf(b[0].date) + 6) % 7 || a[0].start.localeCompare(b[0].start));
-  // 4주 중 3번 이상 비면 매주 비는 자리로 본다.
-  const weekly = sorted.filter(group => group.length >= 3), once = sorted.filter(group => group.length < 3).flat().sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  // 4주 중 2번 이상 비면 매주 비는 자리로 본다.
+  const weekly = sorted.filter(group => group.length >= 2), once = sorted.filter(group => group.length < 2).flat().sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 
   const candidates = students.filter(student => Object.hasOwn(statusLabels, student.status) || (student.status === 'active' && student.lesson_plan === 'pair_once'))
     .sort((a, b) => Number(a.status === 'active') - Number(b.status === 'active') || a.name.localeCompare(b.name, 'ko'));
@@ -69,7 +69,7 @@ export default async function SeatsPage() {
             : <p className={lessons.hint} style={{ marginTop: 10 }}>시간이 맞는 학생이 없습니다. {unknown.length > 0 && `가능한 시간을 모르는 학생이 ${unknown.length}명 있습니다.`}</p>}
         </li>;
       })}</ul>
-      {once.length > 0 && <details className={lessons.missing}><summary>한두 번만 비는 자리 {once.length}개</summary><p className={lessons.hint}><Link href="/admin/makeups">휴강·보강</Link>에서 보강 자리로 쓸 수 있습니다.</p><p>{once.map(seat => `${dayLabel(seat.date)} ${seat.start} ${seat.teacher}`).join(' · ')}</p></details>}
+      {once.length > 0 && <details className={lessons.missing}><summary>한 번만 비는 자리 {once.length}개</summary><p className={lessons.hint}><Link href="/admin/makeups">휴강·보강</Link>에서 보강 자리로 쓸 수 있습니다.</p><p>{once.map(seat => `${dayLabel(seat.date)} ${seat.start} ${seat.teacher}`).join(' · ')}</p></details>}
     </section>
     <section className={styles.block}>
       <h2 className={styles.blockTitle}>학생이 가능한 시간</h2>
