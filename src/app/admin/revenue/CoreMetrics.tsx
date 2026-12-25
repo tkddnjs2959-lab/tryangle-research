@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { db } from '@/lib/supabase';
 import { payrollGross } from '@/lib/payroll';
-import { readAll } from '@/lib/read-all';
-import { missingFirstPackage, renewalRate, renewals, type Renewal, type RenewalState } from '@/lib/retention';
+import { missingFirstPackage, renewalRate, type Renewal, type RenewalState } from '@/lib/retention';
+import { loadRetentionData } from '@/lib/retention-data';
 import { teacherResults } from '@/lib/teacher-metrics';
 import styles from '../admin.module.css';
 import chart from './revenue.module.css';
@@ -14,22 +14,15 @@ const stateOrder: RenewalState[] = ['overdue', 'waiting', 'left', 'renewed'];
 
 /** 선생님별 손익과 결제 기준 재등록. 조회만 하며 상단의 상품·선생님 필터는 적용하지 않는다. */
 export default async function CoreMetrics({ month, today, canSeePayroll }: { month: string; today: string; canSeePayroll: boolean }) {
-  const [students, registrations, packages, lessons, attendance, overrides, deferrals, starts, payroll, trainers] = await Promise.all([
-    readAll((a, b) => db().from('coaching_students').select('id,name,status,lesson_plan,homeroom_teacher,monthly_tuition,first_start_date').order('id').range(a, b)),
-    readAll((a, b) => db().from('coaching_monthly_registrations').select('student_id,service_month,paid_date,lesson_plan,teacher,deferral_status,deferral_requested_due_on').order('id').range(a, b)),
-    readAll((a, b) => db().from('lesson_packages').select('student_id,starts_on').order('id').range(a, b)),
-    readAll((a, b) => db().from('lesson_sessions').select('id,student_id,lesson_date,start_time,teacher_name,tuition_amount,tuition_session_count').order('id').range(a, b)),
-    readAll((a, b) => db().from('lesson_attendance').select('session_id,status,deduct').order('session_id').range(a, b)),
-    db().from('tuition_due_overrides').select('student_id,kind,cycle_on,due_on').limit(1000),
-    db().from('private_tuition_deferrals').select('student_id,due_on,requested_due_on,status').limit(1000),
-    db().from('coaching_first_lesson_dates').select('student_id,first_lesson_date').limit(1000),
+  const [data, payroll, trainers] = await Promise.all([
+    loadRetentionData(today),
     canSeePayroll ? db().from('trainer_payroll').select('trainer_id,base_amount,lesson_amount,allowance_amount,bonus_amount').eq('payroll_month', `${month}-01`) : null,
     canSeePayroll ? db().from('trainer_accounts').select('id,teacher_name') : null,
   ]);
-  if ([students, registrations, packages, lessons, attendance, overrides, deferrals, starts].some(result => result.error) || payroll?.error || trainers?.error) throw new Error('선생님별 손익과 재등록 자료를 불러오지 못했습니다.');
+  if (payroll?.error || trainers?.error) throw new Error('선생님별 손익 자료를 불러오지 못했습니다.');
+  const { students, packages, lessons, attendanceById, renewals: all } = data;
 
-  const attendanceById = new Map(attendance.data.map(row => [row.session_id, row]));
-  const taught = teacherResults({ month, today, lessons: lessons.data, students: new Map(students.data.map(row => [row.id, row])), attendance: attendanceById });
+  const taught = teacherResults({ month, today, lessons, students: new Map(students.map(row => [row.id, row])), attendance: attendanceById });
   const teacherByTrainer = new Map((trainers?.data ?? []).map(row => [row.id, row.teacher_name]));
   const payByTeacher = new Map<string, number>();
   for (const row of payroll?.data ?? []) {
@@ -42,10 +35,6 @@ export default async function CoreMetrics({ month, today, canSeePayroll }: { mon
   const maxValue = Math.max(1, ...teachers.map(row => Math.max(row.value, payByTeacher.get(row.teacher) ?? 0)));
   const monthOpen = month >= today.slice(0, 7);
 
-  const all = renewals({
-    today, students: students.data, registrations: registrations.data, packages: packages.data, lessons: lessons.data, attendance: attendanceById,
-    overrides: overrides.data ?? [], deferrals: deferrals.data ?? [], firstDates: new Map((starts.data ?? []).map(row => [row.student_id, row.first_lesson_date])),
-  });
   const targets = all.filter(row => row.due.startsWith(month));
   const listed = [...targets].sort((a, b) => stateOrder.indexOf(a.state) - stateOrder.indexOf(b.state) || a.due.localeCompare(b.due));
   const count = (state: RenewalState) => targets.filter(row => row.state === state).length;
@@ -54,7 +43,7 @@ export default async function CoreMetrics({ month, today, canSeePayroll }: { mon
     const rows = targets.filter(row => key(row) === name);
     return { name, targets: rows.length, ...renewalRate(rows, today) };
   }) });
-  const missing = missingFirstPackage({ students: students.data, packages: packages.data, lessons: lessons.data, attendance: attendanceById });
+  const missing = missingFirstPackage({ students, packages, lessons, attendance: attendanceById });
   const monthLabel = `${Number(month.slice(5))}월`;
 
   return <>

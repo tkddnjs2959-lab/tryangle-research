@@ -5,6 +5,7 @@ import { db } from '@/lib/supabase';
 import { openPairDues } from '@/lib/pair-dues';
 import { payrollGross } from '@/lib/payroll';
 import { readAll } from '@/lib/read-all';
+import { averagePaidMonths } from '@/lib/retention';
 import { pairAnchors } from '@/lib/tuition-recurring';
 import { loadPrivatePaymentSchedule } from '@/lib/private-payment-server';
 import AdminTabs from '../AdminTabs';
@@ -97,13 +98,7 @@ export default async function RevenuePage({searchParams}:{searchParams:Promise<{
  const teacherRows=teacherNames.map(name=>{
   const billed=monthEntries.filter(r=>r.teacher===name).reduce((sum,r)=>sum+r.amount,0);
   const received=monthPaid.filter(r=>r.teacher===name).reduce((sum,r)=>sum+r.amount,0);
-  const monthsByStudent=new Map<string,Set<string>>();
-  for(const r of paidHistory.filter(r=>r.teacher===name)){
-   if(!monthsByStudent.has(r.student_id))monthsByStudent.set(r.student_id,new Set());
-   monthsByStudent.get(r.student_id)!.add(r.service_month);
-  }
-  const paidStudentCount=monthsByStudent.size;
-  const averageMonths=paidStudentCount?[...monthsByStudent.values()].reduce((sum,months)=>sum+months.size,0)/paidStudentCount:0;
+  const {students:paidStudentCount,average:averageMonths}=averagePaidMonths(paidHistory.filter(r=>r.teacher===name));
   return {name,billed,received,students:new Set(monthEntries.filter(r=>r.teacher===name).map(r=>r.student_id)).size,paidStudentCount,averageMonths};
  }).filter(row=>row.billed||row.received||row.paidStudentCount);
  const teacherRevenueRows=teacherRows.filter(row=>row.billed||row.received);
