@@ -19,10 +19,15 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   if (!group) notFound();
   const { me, lesson, students, started } = group;
   const studentIds = students.map(student => student.id);
-  const [cards, logs, scripts, attendance] = await Promise.all([
+  const [cards, logs, scripts, attendance, plans, classes] = await Promise.all([
     loadCards(studentIds), loadPastLogs(studentIds), loadScripts(),
     db().from('lesson_attendance').select('session_id,status').in('session_id', students.map(student => student.sessionId)),
+    db().from('learning_plans').select('class_id,content').eq('lesson_date', lesson.lesson_date).eq('start_time', lesson.start_time).eq('teacher_name', lesson.teacher_name),
+    db().from('learning_classes').select('id,student_ids').eq('month', `${lesson.lesson_date.slice(0, 7)}-01`),
   ]);
+  if (plans.error || classes.error) throw new Error('커리큘럼을 불러오지 못했습니다.');
+  const classIds = new Set(classes.data.filter(row => row.student_ids.some((id: string) => studentIds.includes(id))).map(row => row.id));
+  const plan = [...new Set(plans.data.filter(row => classIds.has(row.class_id) && row.content).map(row => row.content as string))].join('\n');
   if (attendance.error) throw new Error('출결을 불러오지 못했습니다.');
   const status = new Map(attendance.data.map(row => [row.session_id, row.status as string]));
   const titles = new Map(scripts.map(script => [script.id, script.title]));
@@ -49,7 +54,8 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
     </section>
     <section className={styles.block}>
       <h2 className={styles.blockTitle}>오늘 수업 기록</h2>
-      {started ? <LessonLogForm sessionId={lesson.id} did={entries.map(entry => saved.get(entry.sessionId)?.did).find(Boolean) ?? ''} entries={entries} scripts={scripts.filter(script => !script.archived || chosen.has(script.id)).map(({ id, title }) => ({ id, title }))} />
+      {plan && <div className={lessons.facts}><div><dt>커리큘럼</dt><dd>{plan}</dd></div></div>}
+      {started ? <LessonLogForm plan={plan.slice(0, 1000)} sessionId={lesson.id} did={entries.map(entry => saved.get(entry.sessionId)?.did).find(Boolean) ?? ''} entries={entries} scripts={scripts.filter(script => !script.archived || chosen.has(script.id)).map(({ id, title }) => ({ id, title }))} />
         : <p className={lessons.hint}>수업이 시작되면 출결과 일지를 적을 수 있습니다.</p>}
     </section>
   </LessonShell>;

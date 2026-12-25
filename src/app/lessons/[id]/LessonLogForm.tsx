@@ -3,6 +3,7 @@ import { useState } from 'react';
 import ActionForm from '@/app/learning/ActionForm';
 import { attendanceLabels, fitLabels } from '@/lib/lesson-format';
 import { saveLessonLog } from '../actions';
+import styles from '../../admin/admin.module.css';
 import lessons from '../lessons.module.css';
 
 type Entry = { sessionId: string; name: string; status: string | null; improve: string; next: string; script: string; fit: string; used: string[] };
@@ -36,10 +37,12 @@ function StudentFields({ entry, scripts }: { entry: Entry; scripts: Option[] }) 
   </fieldset>;
 }
 
-export default function LessonLogForm({ sessionId, did, entries, scripts }: { sessionId: string; did: string; entries: Entry[]; scripts: Option[] }) {
+export default function LessonLogForm({ sessionId, plan, did, entries, scripts }: { sessionId: string; plan: string; did: string; entries: Entry[]; scripts: Option[] }) {
+  const [done, setDone] = useState(did);
   return <ActionForm action={saveLessonLog} className={lessons.form}>
     <input type="hidden" name="sessionId" value={sessionId} />
-    <label>오늘 한 것{entries.length > 1 && ' (두 학생에게 함께 저장)'}<textarea name="did" rows={3} maxLength={1000} defaultValue={did} placeholder="키보드의 마이크를 눌러 말로 적어도 됩니다." /></label>
+    <label>오늘 한 것{entries.length > 1 && ' (두 학생에게 함께 저장)'}<textarea name="did" rows={3} maxLength={1000} value={done} onChange={event => setDone(event.target.value)} placeholder="키보드의 마이크를 눌러 말로 적어도 됩니다." /></label>
+    {plan && !done && <button type="button" className={styles.btn} onClick={() => setDone(plan)}>커리큘럼대로 했어요</button>}
     <div className={lessons.students}>{entries.map(entry => <StudentFields key={`${entry.sessionId}-${entry.status}-${entry.script}`} entry={entry} scripts={scripts} />)}</div>
     <button className={lessons.save}>{entries.some(entry => !entry.status) ? '출결과 일지 저장' : '일지 저장'}</button>
   </ActionForm>;

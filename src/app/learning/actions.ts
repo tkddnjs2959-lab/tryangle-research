@@ -20,13 +20,19 @@ export const saveClass = friendly(async (f: FormData) => {
  const saved=id?await db().from('learning_classes').update(payload).eq('id',id).select('id').single():await db().from('learning_classes').insert(payload);
  if(saved.error)throw new Error('반을 저장하지 못했습니다.');refresh();
 });
-export const savePlan = friendly(async (f: FormData) => {
- const {me,lesson}=await requireLesson(value(f,'sessionId',36));
- const classId=value(f,'classId',36);
- const c=await db().from('learning_classes').select('student_ids,month').eq('id',classId).single();
- if(c.error||!c.data.student_ids.includes(lesson.student_id)||c.data.month.slice(0,7)!==lesson.lesson_date.slice(0,7))throw new Error('해당 반의 수업이 아닙니다.');
- const key={class_id:classId,lesson_date:lesson.lesson_date,start_time:lesson.start_time,teacher_name:lesson.teacher_name};
- const result=await db().from('learning_plans').upsert({...key,topic:'',content:value(f,'content'),preparation:'',updated_at:new Date().toISOString()},{onConflict:'class_id,lesson_date,start_time,teacher_name'});
+/** 한 반의 바뀐 칸을 한 번에 저장한다. */
+export const savePlans = friendly(async (f: FormData) => {
+ const me=await requireLearning();
+ const classId=value(f,'classId',36),ids=[...f.keys()].filter(key=>key.startsWith('content_')).map(key=>key.slice(8));
+ if(!uuid(classId)||!ids.length||ids.length>62||!ids.every(uuid))throw new Error('저장할 수업을 확인해 주세요.');
+ const [c,lessons]=await Promise.all([
+  db().from('learning_classes').select('student_ids,month').eq('id',classId).single(),
+  db().from('lesson_sessions').select('id,student_id,lesson_date,start_time,teacher_name').in('id',ids),
+ ]);
+ if(c.error||lessons.error||lessons.data.length!==ids.length||lessons.data.some(l=>!c.data.student_ids.includes(l.student_id)||l.lesson_date.slice(0,7)!==c.data.month.slice(0,7)))throw new Error('시간표가 바뀌었습니다. 새로고침한 뒤 다시 저장해 주세요.');
+ if(!me.admin&&lessons.data.some(l=>l.teacher_name!==me.teacher))throw new Error('담당 수업만 수정할 수 있습니다.');
+ const now=new Date().toISOString();
+ const result=await db().from('learning_plans').upsert(lessons.data.map(l=>({class_id:classId,lesson_date:l.lesson_date,start_time:l.start_time,teacher_name:l.teacher_name,topic:'',content:value(f,`content_${l.id}`),preparation:'',updated_at:now})),{onConflict:'class_id,lesson_date,start_time,teacher_name'});
  if(result.error)throw new Error('커리큘럼을 저장하지 못했습니다.');refresh();
 });
 export const saveAttendance = friendly(async (f: FormData) => {

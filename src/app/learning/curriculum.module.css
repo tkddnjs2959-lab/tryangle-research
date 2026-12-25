@@ -1,0 +1,16 @@
+.help { display:grid; gap:12px; margin-top:14px; padding:14px; border:1px solid #eadde5; border-radius:12px; background:#fdf8fa; }
+.help summary { min-height:32px; color:#5b2840; font-size:14px; font-weight:700; cursor:pointer; }
+.row { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
+.row label { display:grid; flex:1 1 260px; gap:6px; min-width:0; color:#51474b; font-size:13px; font-weight:700; }
+.row :is(select,textarea) { width:100%; box-sizing:border-box; min-height:44px; padding:10px 12px; border:1px solid #e0d2d8; border-radius:10px; background:#fff; color:#211b20; font:inherit; font-size:16px; font-weight:400; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; }
+.chips button { min-height:40px; max-width:100%; padding:8px 13px; border:1px solid #e0d2d8; border-radius:14px; background:#fff; color:#3b3036; font:inherit; font-size:14px; text-align:left; overflow-wrap:anywhere; cursor:pointer; }
+.chips button:hover { border-color:#b8316a; }
+.chips .next { border-color:#b9d9c5; background:#f1f9f4; }
+.chips small { display:block; color:#1c5631; font-size:12px; font-weight:700; }
+.message { margin:0; color:#23633a; font-size:14px; font-weight:700; }
+.cell { width:100%; box-sizing:border-box; text-align:left; line-height:1.5; }
+.changed { border-color:#b8316a !important; background:#fff7fa !important; }
+.bar { position:sticky; bottom:0; margin-top:12px; padding:10px 0; background:#fff; }
+.save { display:flex; gap:10px; }
+.save > :first-of-type { flex:1; }

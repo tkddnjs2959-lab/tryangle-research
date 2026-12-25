@@ -1,0 +1,84 @@
+'use client';
+import { Fragment, useEffect, useState } from 'react';
+import ActionForm from './ActionForm';
+import ExportPlan from './ExportPlan';
+import { savePlans } from './actions';
+import { addDays, weekdayNames, weekdayOf } from '@/lib/lesson-format';
+import styles from '../admin/admin.module.css';
+import lessons from '../lessons/lessons.module.css';
+import plan from './curriculum.module.css';
+
+export type Cell={id:string;date:string;time:string;teacher:string;canEdit:boolean;content:string};
+type Source={id:string;label:string;contents:string[];own:boolean};
+
+/** 빈 줄이 있으면 빈 줄로, 없으면 한 줄씩 나눈다. 앞의 '1주차', '2회차', '3.' 같은 번호는 뺀다. */
+export function splitPlan(text:string){
+ const clean=text.replace(/\r/g,'').trim();
+ return clean.split(/\n[ \t]*\n/.test(clean)?/\n(?:[ \t]*\n)+/:/\n/).map(part=>part.trim().replace(/^\d{1,2}\s*(?:(?:주차|회차)\s*[:.)-]?|[.)])\s*/,'').trim()).filter(Boolean);
+}
+
+export default function CurriculumEditor({classId,name,month,notice,cells,sources,phrases,nextPlans}:{classId:string;name:string;month:string;notice:string;cells:Cell[];sources:Source[];phrases:string[];nextPlans:{name:string;text:string}[]}){
+ const [edits,setEdits]=useState<Record<string,string>>({});
+ const [focused,setFocused]=useState('');
+ const [source,setSource]=useState(sources[0]?.id??'');
+ const [pasted,setPasted]=useState('');
+ const [message,setMessage]=useState('');
+ const text=(cell:Cell)=>edits[cell.id]??cell.content;
+ const changed=cells.filter(cell=>cell.canEdit&&text(cell).trim()!==cell.content);
+ const empty=cells.filter(cell=>cell.canEdit&&!text(cell).trim());
+ const unsaved=changed.length>0;
+ useEffect(()=>{if(!unsaved)return;const warn=(event:BeforeUnloadEvent)=>event.preventDefault();window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[unsaved]);
+
+ const fill=(contents:string[])=>{
+  const pairs=empty.slice(0,contents.length).map((cell,index)=>[cell.id,contents[index]]);
+  setEdits(previous=>({...previous,...Object.fromEntries(pairs)}));
+  setMessage(!pairs.length?'채울 빈칸이나 넣을 내용이 없습니다.':`빈칸 ${pairs.length}개를 채웠습니다. 확인하고 저장해 주세요.${contents.length>pairs.length?` 남은 내용 ${contents.length-pairs.length}개는 넣지 않았습니다.`:''}`);
+  return pairs.length;
+ };
+ const insert=(phrase:string)=>{
+  const target=cells.find(cell=>cell.id===focused&&cell.canEdit)??empty[0];
+  if(!target){setMessage('넣을 칸을 먼저 눌러 주세요.');return;}
+  setEdits(previous=>({...previous,[target.id]:[(previous[target.id]??target.content).trim(),phrase].filter(Boolean).join('\n').slice(0,2000)}));
+  setFocused(target.id);
+  setMessage(`${Number(target.date.slice(5,7))}/${Number(target.date.slice(8))} 칸에 넣었습니다.`);
+ };
+
+ const days=[...new Set(cells.map(cell=>weekdayOf(cell.date)))].sort((a,b)=>(a+6)%7-(b+6)%7);
+ const first=`${month}-01`,end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
+ const weeks:string[]=[];
+ for(let week=addDays(first,-((weekdayOf(first)+6)%7));week<end;week=addDays(week,7))weeks.push(week);
+ const on=(week:string,day:number)=>cells.filter(cell=>cell.date===addDays(week,(day+6)%7));
+ const editable=cells.some(cell=>cell.canEdit);
+
+ return <>
+  <h3 style={{margin:'12px 0 8px'}}>{Number(month.slice(5))}월 수업 계획</h3>
+  <ExportPlan name={name} month={month} notice={notice} rows={cells.map(cell=>({...cell,content:text(cell)}))}/>
+  {notice&&<p style={{whiteSpace:'pre-wrap'}}>반 안내: {notice}</p>}
+  {!cells.length?<p>시간표에 수업을 먼저 배정해 주세요.</p>:<>
+   {editable&&<div className={plan.help}>
+    {sources.length>0&&<div className={plan.row}><label>다른 커리큘럼 불러오기<select value={source} onChange={event=>setSource(event.target.value)}>{sources.map(item=><option key={item.id} value={item.id}>{item.own?'이 학생 · ':''}{item.label}</option>)}</select></label><button type="button" className={styles.btn} onClick={()=>fill(sources.find(item=>item.id===source)?.contents??[])}>빈칸에 넣기</button></div>}
+    <details><summary>한 달 치 붙여넣기</summary><div className={plan.row}><label>수업 한 번에 한 줄씩 적어 주세요. 한 수업에 여러 줄을 쓰려면 수업 사이에 빈 줄을 넣습니다.<textarea rows={5} value={pasted} onChange={event=>setPasted(event.target.value)} placeholder={'1주차 발성과 호흡\n2주차 카메라 시선\n3주차 대본 읽기'}/></label><button type="button" className={styles.btn} disabled={!pasted.trim()} onClick={()=>{if(fill(splitPlan(pasted)))setPasted('');}}>빈칸에 차례로 넣기</button></div></details>
+    {(nextPlans.length>0||phrases.length>0)&&<div><p className={lessons.hint}>칸을 누른 다음 문구를 누르면 그 칸에 들어갑니다.</p><div className={plan.chips}>
+     {nextPlans.map(item=><button type="button" key={item.name} className={plan.next} onClick={()=>insert(item.text)}><small>{item.name} 일지의 다음 계획</small>{item.text}</button>)}
+     {phrases.map(phrase=><button type="button" key={phrase} onClick={()=>insert(phrase)}>{phrase}</button>)}
+    </div></div>}
+    {message&&<p role="status" className={plan.message}>{message}</p>}
+   </div>}
+   <div style={{overflowX:'auto',marginTop:14}}><table style={{borderCollapse:'collapse',width:'100%',minWidth:Math.max(days.length>1?640:0,days.length*230)}}><tbody>
+    {weeks.map((week,weekIndex)=><Fragment key={week}>
+     <tr style={{background:'#e7e4e7'}}><th style={cellStyle}>교육일 · {weekIndex+1}주</th>{days.map(day=>{const date=addDays(week,(day+6)%7);return <th key={day} style={cellStyle}>{date.startsWith(month)?`${Number(month.slice(5))}월 ${Number(date.slice(8))}일`:''}</th>;})}</tr>
+     <tr><th style={cellStyle}>요일</th>{days.map(day=><th key={day} style={cellStyle}>{weekdayNames[day]}</th>)}</tr>
+     <tr><th style={cellStyle}>트레이닝 내용</th>{days.map(day=>{const items=on(week,day);return <td key={day} style={{...cellStyle,verticalAlign:'top',minHeight:110}}>{items.length?items.map(cell=><div key={cell.id} style={{padding:'5px 0'}}>{cell.canEdit?<textarea className={`${styles.input} ${plan.cell} ${changed.includes(cell)?plan.changed:''}`} aria-label={`${cell.date} ${cell.time} 수업 내용`} rows={4} maxLength={2000} value={text(cell)} onFocus={()=>setFocused(cell.id)} onChange={event=>{const next=event.target.value;setEdits(previous=>({...previous,[cell.id]:next}));}}/>:<p style={{whiteSpace:'pre-wrap'}}>{cell.content||'미작성'}</p>}</div>):<span style={{color:'#978c94'}}>수업 없음</span>}</td>;})}</tr>
+     <tr><th style={cellStyle}>트레이너</th>{days.map(day=><td key={day} style={cellStyle}>{on(week,day).map(cell=>cell.teacher).join(' · ')}</td>)}</tr>
+    </Fragment>)}
+   </tbody></table></div>
+   {editable&&<div className={plan.bar}><ActionForm action={savePlans} className={plan.save}>
+    <input type="hidden" name="classId" value={classId}/>
+    {changed.map(cell=><input key={cell.id} type="hidden" name={`content_${cell.id}`} value={text(cell)}/>)}
+    <button className={lessons.save} disabled={!unsaved}>{unsaved?`바뀐 ${changed.length}칸 모두 저장`:'바뀐 내용 없음'}</button>
+    {unsaved&&<button type="button" className={`${styles.btn} ${styles.ghost}`} onClick={()=>{setEdits({});setMessage('저장된 내용으로 되돌렸습니다.');}}>되돌리기</button>}
+   </ActionForm></div>}
+  </>}
+ </>;
+}
+const cellStyle={border:'1px solid #7d777c',padding:8,textAlign:'center' as const,color:'#221d21'};
