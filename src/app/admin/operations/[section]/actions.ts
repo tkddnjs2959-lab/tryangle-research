@@ -1,4 +1,5 @@
 'use server';
+import { friendly } from '@/lib/friendly-action';
 import { revalidatePath } from 'next/cache';
 import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
@@ -120,7 +121,7 @@ export async function saveSession(form: FormData): Promise<{ ok: boolean; messag
   return { ok: true, message: '배정했습니다.', id: result.data.id };
 }
 
-export async function removeSession(form: FormData) {
+export const removeSession = friendly(async (form: FormData) => {
   if (!(await currentAdminIdentity())) throw new Error('로그인이 필요합니다.');
   const id = String(form.get('id') ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('회차를 확인해 주세요.');
@@ -131,7 +132,7 @@ export async function removeSession(form: FormData) {
   const result = await db().from('lesson_sessions').delete().eq('id', id);
   if (result.error) throw new Error(result.error.message.includes('마감된 시간표') ? '마감된 시간표는 수정할 수 없습니다.' : '배정을 취소하지 못했습니다.');
   revalidatePath(path);
-}
+});
 
 export async function moveSession(form: FormData): Promise<{ ok: boolean; message: string }> {
   if (!(await currentAdminIdentity())) return { ok: false, message: '로그인이 필요합니다. 다시 로그인해 주세요.' };

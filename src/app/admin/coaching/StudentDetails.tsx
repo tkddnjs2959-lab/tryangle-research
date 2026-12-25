@@ -1,6 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { saveStudentPreferences } from './preferences-actions';
+import ActionForm from '@/app/learning/ActionForm';
+import { readableError, unwrap } from '@/lib/action-result';
 import { saveConsultation } from '../calendar/actions';
 import TuitionInput from './TuitionInput';
 import StudentPhotoManager from './StudentPhotoManager';
@@ -26,7 +28,7 @@ export default function StudentDetails({ student, account, consultations = [], p
   return <>
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap' }}>
       {photoUrl && <img className={styles.studentPhotoThumb} src={photoUrl} alt="" />}
-      <button type="button" className={styles.btn} onClick={() => setOpen(true)}>{student.name}</button>
+      <button type="button" className={styles.studentName} onClick={() => setOpen(true)} aria-label={`${student.name} 상세 보기`}>{student.name}</button>
       <span aria-label={`학생 상태: ${status.label}`} style={{ display: 'inline-block', padding: '3px 8px', borderRadius: 999, fontSize: 12, fontWeight: 700, lineHeight: 1.4, color: status.color, background: status.background }}>{status.label}</span>
     </span>
     {open && <div role="presentation" style={{ position:'fixed', inset:0, zIndex:100, background:'rgba(17,10,16,.76)', display:'grid', placeItems:'center', padding:12 }} onClick={() => { setOpen(false); setTemporaryPassword(null); }}>
@@ -39,7 +41,7 @@ export default function StudentDetails({ student, account, consultations = [], p
         {section==='profile' && <>
         {photoUrl && <img src={photoUrl} alt={`${student.name} 학생 사진`} style={{display:'block',width:'min(100%,420px)',maxHeight:520,objectFit:'contain',margin:'0 auto 20px',borderRadius:12}} />}
         <StudentPhotoManager studentId={student.id} photoUrl={photoUrl} hasPhoto={Boolean(student.photoPath)} />
-        <form action={async form => { try { await saveStudentPreferences(form); setError(''); setOpen(false); } catch (err) { setError(err instanceof Error ? err.message : '저장하지 못했습니다.'); } }} style={{ display:'grid', gap:14 }}>
+        <form action={async form => { try { unwrap(await saveStudentPreferences(form)); setError(''); setOpen(false); } catch (err) { setError(readableError(err)); } }} style={{ display:'grid', gap:14 }}>
           <input type="hidden" name="id" value={student.id}/>
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(175px,1fr))', gap:10 }}>
             <label style={fieldStyle}>이름<input className={styles.input} name="name" required defaultValue={student.name}/></label>
@@ -68,12 +70,12 @@ export default function StudentDetails({ student, account, consultations = [], p
           <p>아이디: <strong>{account?.login_id??suggestStudentLoginId(student.name,student.contact??'')??'생성할 수 없음'}</strong> {account?account.active?'· 사용 중':'· 비활성':'· 미발급'}</p>
           {account&&<p>발급일 {account.issued_at.slice(0,10)} · 마지막 로그인 {account.last_login_at?.slice(0,10)??'없음'} · {account.locked_at?'잠김':account.must_change_password?'첫 로그인 시 비밀번호 변경 필요':'비밀번호 설정 완료'}</p>}
           {temporaryPassword?<p role="status">임시 비밀번호: <strong>{temporaryPassword}</strong> · 지금만 표시됩니다. 학생에게 바로 전달해 주세요.</p>:<p>계정 발급이나 비밀번호 초기화를 하면 학생별 임시 비밀번호가 한 번 표시됩니다.</p>}
-          <form action={async form=>{try{setTemporaryPassword(await manageStudentAccount(form));setError('');}catch(err){setError(err instanceof Error?err.message:'계정을 변경하지 못했습니다.');}}} style={{display:'flex',flexWrap:'wrap',gap:8}}><input type="hidden" name="studentId" value={student.id}/>{account?<><button className={styles.ghost} name="operation" value="reset">비밀번호 초기화</button><button className={styles.ghost} name="operation" value={account.active?'disable':'enable'}>{account.active?'계정 비활성':'계정 활성화'}</button></>:<><label style={fieldStyle}>발급 아이디 확인<input className={styles.input} name="loginId" defaultValue={suggestStudentLoginId(student.name,student.contact??'')??''} pattern="[a-z]{1,12}\.[a-z]{1,20}[0-9]{4}" required/></label><button className={styles.btn} name="operation" value="issue">학생 계정 발급</button></>}</form>
+          <form action={async form=>{try{setTemporaryPassword(await manageStudentAccount(form));setError('');}catch(err){setError(readableError(err));}}} style={{display:'flex',flexWrap:'wrap',gap:8}}><input type="hidden" name="studentId" value={student.id}/>{account?<><button className={styles.ghost} name="operation" value="reset">비밀번호 초기화</button><button className={styles.ghost} name="operation" value={account.active?'disable':'enable'}>{account.active?'계정 비활성':'계정 활성화'}</button></>:<><label style={fieldStyle}>발급 아이디 확인<input className={styles.input} name="loginId" defaultValue={suggestStudentLoginId(student.name,student.contact??'')??''} pattern="[a-z]{1,12}\.[a-z]{1,20}[0-9]{4}" required/></label><button className={styles.btn} name="operation" value="issue">학생 계정 발급</button></>}</form>
           {error&&<p role="alert" className={styles.error}>{error}</p>}
         </section>
         <section style={{ marginTop:20, borderTop:'1px solid #f0e3eb', paddingTop:14 }}>
           <h3 style={{ margin:'0 0 10px' }}>상담 기록</h3>
-          <form action={async form => { try { await saveConsultation(form); setError(''); } catch (err) { setError(err instanceof Error ? err.message : '상담을 저장하지 못했습니다.'); } }} style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))', gap:8 }}>
+          <form action={async form => { try { unwrap(await saveConsultation(form)); setError(''); } catch (err) { setError(readableError(err)); } }} style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))', gap:8 }}>
             <input type="hidden" name="studentId" value={student.id}/>
             <label style={fieldStyle}>상담 예정일<input className={styles.input} name="date" type="date" required/></label>
             <label style={fieldStyle}>시간<input className={styles.input} name="time" type="time"/></label>
@@ -92,13 +94,13 @@ export default function StudentDetails({ student, account, consultations = [], p
               {c.note && <p style={{ whiteSpace:'pre-wrap', margin:'6px 0' }}>{c.note}</p>}
               {c.follow_up_date&&<p>다음 상담 · {c.follow_up_date} {c.follow_up_time?.slice(0,5)??'시간 미정'}</p>}
               {c.next_action && <small>다음 조치: {c.next_action}{c.follow_up_date ? ' (' + c.follow_up_date + ')' : ''}</small>}
-              <form action={saveConsultation} style={{ marginTop:7, display:'flex', gap:5 }}>
+              <ActionForm action={saveConsultation}>
                 <input type="hidden" name="id" value={c.id}/><input type="hidden" name="studentId" value={student.id}/>
                 <input type="hidden" name="date" value={c.consultation_date}/><input type="hidden" name="time" value={c.consultation_time?.slice(0,5) ?? ''}/>
                 <input type="hidden" name="teacher" value={c.teacher ?? ''}/><input type="hidden" name="note" value={c.note ?? ''}/>
                 <input type="hidden" name="followUpDate" value={c.follow_up_date ?? ''}/><input type="hidden" name="followUpTime" value={c.follow_up_time?.slice(0,5) ?? ''}/><input type="hidden" name="nextAction" value={c.next_action ?? ''}/>
                 <select className={styles.input} name="status" defaultValue={c.status} aria-label="상담 상태"><option value="planned">예정</option><option value="done">완료</option><option value="canceled">취소</option></select><button className={styles.btn}>상태 저장</button>
-              </form>
+              </ActionForm>
             </div>)}
           </div>
         </section>

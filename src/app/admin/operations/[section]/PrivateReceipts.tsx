@@ -1,4 +1,6 @@
+import ActionForm from '@/app/learning/ActionForm';
 import { db } from '@/lib/supabase';
+import { readAll } from '@/lib/read-all';
 import Link from 'next/link';
 import { tuitionUrgency } from '@/lib/tuition-urgency';
 import { privatePaymentSchedule, privateEffectiveDue } from '@/lib/private-payment-schedule';
@@ -13,9 +15,9 @@ export default async function PrivateReceipts({month,canApprove=false,query='',s
   const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'}).format(new Date());
   const [studentsResult, packagesResult, sessionsResult, attendanceResult, deferralsResult, overridesResult] = await Promise.all([
     db().from('coaching_students').select('id,name,lesson_plan,monthly_tuition,first_start_date,homeroom_teacher').eq('status','active').in('lesson_plan',['one_lead','one_team']).order('name').limit(10000),
-    db().from('lesson_packages').select('id,student_id,starts_on,paid_on,amount').order('starts_on').limit(10000),
-    db().from('lesson_sessions').select('id,student_id,lesson_date,start_time').order('lesson_date').limit(10000),
-    db().from('lesson_attendance').select('session_id,status,deduct').limit(10000),
+    readAll((a,b)=>db().from('lesson_packages').select('id,student_id,starts_on,paid_on,amount').order('starts_on').order('id').range(a,b)),
+    readAll((a,b)=>db().from('lesson_sessions').select('id,student_id,lesson_date,start_time').order('lesson_date').order('id').range(a,b)),
+    readAll((a,b)=>db().from('lesson_attendance').select('session_id,status,deduct').order('session_id').range(a,b)),
     db().from('private_tuition_deferrals').select('id,student_id,due_on,requested_due_on,reason,status').limit(10000),
     db().from('tuition_due_overrides').select('student_id,cycle_on,due_on').eq('kind','private').limit(10000),
   ]);
@@ -116,13 +118,13 @@ export default async function PrivateReceipts({month,canApprove=false,query='',s
       <p>4회차 기준 납부일 · 첫 수업일 {student.first_start_date??'미등록'} · 차감 결정 대기 {pending}건 · 다음 배정 수업 {nextLesson ?? '없음'}</p>
       <DueDateEditor studentId={student.id} kind="private" cycleOn={baseDue} dueOn={dueOn} overridden={overridden} canEdit={canApprove}/>
       <PrivateDeferralForm studentId={student.id} dueOn={baseDue} record={deferral} canApprove={canApprove}/>
-      <form action={savePackage} className={styles.receiptFilters}>
+      <ActionForm resetOnSuccess action={savePackage} className={styles.receiptFilters}>
         <input type="hidden" name="studentId" value={student.id}/>
         <label>이번 결제분 시작일<input type="date" name="startsOn" required/></label>
         <label>실제 결제일<input type="date" name="paidOn" defaultValue={today} max={today} required/></label>
         <label>4회 결제 금액<input type="number" name="amount" min={0} defaultValue={student.monthly_tuition ?? ''} required/></label>
         <button className={styles.btn}>결제 등록</button>
-      </form>
+      </ActionForm>
       <div>결제 기록 {purchased.length?purchased.map(row=><div key={row.id}><p>{row.paid_on} · {Number(row.amount).toLocaleString('ko-KR')}원 · 시작 {row.starts_on}</p>{canApprove&&<PaymentEditor id={row.id} kind="private" paidOn={row.paid_on} startsOn={row.starts_on} amount={Number(row.amount)}/>}</div>):'없음'}</div>
     </details>)}
     <ReceiptHistory month={month} kind="private" canEdit={canApprove}/>

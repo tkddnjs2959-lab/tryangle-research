@@ -3,6 +3,7 @@ import { useEffect,useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ActionForm from '@/app/learning/ActionForm';
 import AttendanceStatusFields from '@/app/learning/AttendanceStatusFields';
+import { unwrap } from '@/lib/action-result';
 import { saveAttendance } from '@/app/learning/actions';
 import QuickAbsenceButton from '@/app/learning/QuickAbsenceButton';
 
@@ -31,7 +32,7 @@ export default function ScheduleAttendance({sessionId,name,status,lessonPlan}:{s
      <section role="dialog" aria-modal="true" aria-label={name+' 출결'} onClick={e=>e.stopPropagation()} style={{background:'white',color:'#241521',padding:24,borderRadius:12,width:'min(420px,100%)'}}>
        <h2>{name} 출결</h2>
        {loading?<p>불러오는 중…</p>:error?<p role="alert">{error}</p>:
-         <ActionForm key={JSON.stringify([data,preferred])} action={async f=>{await saveAttendance(f);setOpen(false);router.refresh();}}>
+         <ActionForm key={JSON.stringify([data,preferred])} action={async f=>{unwrap(await saveAttendance(f));setOpen(false);router.refresh();}}>
            <input type="hidden" name="sessionId" value={sessionId}/>
            <AttendanceStatusFields initialStatus={preferred??data?.status??'present'} initialReason={data?.reason??''}/>
            <button>출결 저장</button>
