@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { isLoggedIn } from '@/lib/admin-auth';
 import { listCoachingStudents } from '@/lib/admin-data';
+import { loadStudentProfits } from '@/lib/student-profit-server';
 import { db } from '@/lib/supabase';
 import AdminTabs from '../AdminTabs';
 import StudentDetails from './StudentDetails';
@@ -25,7 +26,7 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
   const query = (params.q ?? '').trim().slice(0, 80);
   const requestedPage = Number(params.page);
   const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-  const result = await listCoachingStudents({ gender, age, status, page, query });
+  const [result, profits] = await Promise.all([listCoachingStudents({ gender, age, status, page, query }), loadStudentProfits()]);
   const active = result.students;
   const ids = active.map(student => student.id);
   const accountResult = ids.length ? await db().from('student_accounts').select('student_id,login_id,active,must_change_password,locked_at,issued_at,last_login_at').in('student_id',ids) : {data:[],error:null};
@@ -83,7 +84,7 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
           {active.map((s) => (
             <li key={s.id} className={styles.resp}>
               <div className={styles.respHead}>
-                <StudentDetails student={s} account={accounts.get(s.id)??null} consultations={consultationsByStudent.get(s.id) ?? []} photoUrl={s.photoPath ? photoUrls.get(s.photoPath) ?? null : null} />
+                <StudentDetails student={s} profit={profits?.get(s.id) ?? null} account={accounts.get(s.id)??null} consultations={consultationsByStudent.get(s.id) ?? []} photoUrl={s.photoPath ? photoUrls.get(s.photoPath) ?? null : null} />
                 <span className={styles.studentPlan}>{s.lessonPlan ? planNames[s.lessonPlan] ?? '상품 미정' : '상품 미정'} · {s.homeroomTeacher ?? '담임 미배정'}</span>
                 <span className={`${styles.meta} ${styles.studentExtra}`}>
                   {[s.birthYear && `${s.birthYear}년생`, s.gender === 'female' ? '여' : '남', s.contact]
