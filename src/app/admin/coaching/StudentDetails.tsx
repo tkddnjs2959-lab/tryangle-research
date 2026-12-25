@@ -4,6 +4,7 @@ import { saveStudentPreferences } from './preferences-actions';
 import ActionForm from '@/app/learning/ActionForm';
 import { readableError, unwrap } from '@/lib/action-result';
 import { saveConsultation } from '../calendar/actions';
+import DeleteConsultation from '../calendar/DeleteConsultation';
 import TuitionInput from './TuitionInput';
 import StudentPhotoManager from './StudentPhotoManager';
 import StudentLessonHistory from './StudentLessonHistory';
@@ -101,6 +102,7 @@ export default function StudentDetails({ student, account, consultations = [], p
                 <input type="hidden" name="followUpDate" value={c.follow_up_date ?? ''}/><input type="hidden" name="followUpTime" value={c.follow_up_time?.slice(0,5) ?? ''}/><input type="hidden" name="nextAction" value={c.next_action ?? ''}/>
                 <select className={styles.input} name="status" defaultValue={c.status} aria-label="상담 상태"><option value="planned">예정</option><option value="done">완료</option><option value="canceled">취소</option></select><button className={styles.btn}>상태 저장</button>
               </ActionForm>
+              <div style={{ marginTop:8 }}><DeleteConsultation id={c.id} label={`${c.consultation_date} ${c.consultation_time?.slice(0,5) ?? ''}`.trim()}/></div>
             </div>)}
           </div>
         </section>
