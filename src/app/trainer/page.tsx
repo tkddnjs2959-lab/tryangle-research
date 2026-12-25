@@ -9,6 +9,7 @@ import styles from '../admin/admin.module.css';
 import TrainerSchedule from './TrainerSchedule';
 import TrainerStudentPhotoManager from './TrainerStudentPhotoManager';
 import TrainerCurriculum from './TrainerCurriculum';
+import TrainerMetrics from './TrainerMetrics';
 import TrainerPrivateDeferrals from '@/app/learning/TrainerPrivateDeferrals';
 import { saveLessonFeedback } from '@/app/feedback/actions';
 export const dynamic='force-dynamic';
@@ -23,7 +24,7 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   const trainerName=baseName?`${baseName} · 트레이너`:'트레이너';
   const params=await searchParams;
   const month=/^20\d{2}-(0[1-9]|1[0-2])$/.test(params.month??'')?params.month!:today().slice(0,7);
-  const tab=['schedule','curriculum','students','receipts','profile'].includes(params.tab??'')?params.tab!:'schedule';
+  const tab=['schedule','curriculum','students','metrics','receipts','profile'].includes(params.tab??'')?params.tab!:'schedule';
   const first=month+'-01';
   const nextMonth=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,7);
   const nextFirst=nextMonth+'-01';
@@ -32,7 +33,7 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   await ensureRecurringSchedule(scheduleStart,scheduleEnd,tab==='curriculum'?undefined:{teacher:me.teacherName});
   const client=db();
   const [ownedResult,sessionsResult,registrationsResult]=await Promise.all([
-    client.from('coaching_students').select('id,name,contact,birth_year,gender,residence,status,lesson_plan,homeroom_teacher,assistant_teacher,photo_path,school,university,level,first_start_date,monthly_tuition,note').or(`homeroom_teacher.eq.${me.teacherName},assistant_teacher.eq.${me.teacherName}`).neq('status','archived').order('name').limit(5000),
+    client.from('coaching_students').select('id,name,contact,birth_year,gender,status,lesson_plan,homeroom_teacher,assistant_teacher,photo_path,school,university,level,first_start_date').or(`homeroom_teacher.eq.${me.teacherName},assistant_teacher.eq.${me.teacherName}`).neq('status','archived').order('name').limit(5000),
     client.from('lesson_sessions').select('id,student_id,lesson_date,start_time,end_time,teacher_name,coaching_students(name,lesson_plan)').gte('lesson_date',scheduleStart).lt('lesson_date',scheduleEnd).order('lesson_date').order('start_time').limit(10000),
     tab==='receipts'?client.from('coaching_monthly_registrations').select('id,student_id,service_month,paid_date,trainer_checked_at,deferral_requested_due_on,deferral_reason,deferral_status').in('service_month',[first,nextFirst]).limit(10000):null,
   ]);
@@ -65,7 +66,7 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   const historyAttendance=historyIds.length?await client.from('lesson_attendance').select('session_id,status,deduct,reason').in('session_id',historyIds):null;
   if(historyAttendance?.error)throw new Error('학생 출결 이력을 불러오지 못했습니다.');
   const historyById=new Map((historyAttendance?.data??[]).map(a=>[a.session_id,a]));
-  const consultationsResult=selected?await client.from('coaching_consultations').select('id,consultation_date,consultation_time,status,teacher,note,follow_up_date,next_action').eq('student_id',selected.id).order('consultation_date',{ascending:false}).order('consultation_time',{ascending:false}).limit(100):null;
+  const consultationsResult=selected?await client.from('coaching_consultations').select('id,consultation_date,consultation_time,status,teacher,note,follow_up_date,next_action').eq('student_id',selected.id).eq('teacher',me.teacherName).order('consultation_date',{ascending:false}).order('consultation_time',{ascending:false}).limit(100):null;
   if(consultationsResult?.error)throw new Error('상담 기록을 불러오지 못했습니다.');
   const feedbackResult=historyIds.length?await client.from('lesson_feedback').select('session_id,body,published').in('session_id',historyIds):null;
   if(feedbackResult?.error)throw new Error('수업 피드백을 불러오지 못했습니다.');
@@ -76,20 +77,20 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   const photos=new Map((photoLinks?.data??[]).map(item=>[item.path,item.signedUrl]));
   return <main className={styles.page}>
     <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>{trainerName}</h1></div><form action={trainerLogout}><button className={styles.btn}>로그아웃</button></form></header>
-    <nav className={styles.tabs}><Link className={styles.tab} href="/notices">공지사항</Link><Link className={`${styles.tab} ${tab==='schedule'?styles.tabOn:''}`} href={`/trainer?tab=schedule&month=${month}`}>시간표</Link><Link className={`${styles.tab} ${tab==='curriculum'?styles.tabOn:''}`} href={`/trainer?tab=curriculum&month=${month}`}>월간 커리큘럼</Link>{[['students','내 학생'],['receipts','내 수납'],['profile','개인정보 변경']].map(([key,label])=><Link className={`${styles.tab} ${tab===key?styles.tabOn:''}`} key={key} href={`/trainer?tab=${key}&month=${month}`}>{label}</Link>)}</nav>
-    {(tab==='schedule'||tab==='curriculum'||tab==='receipts')&&<form><input type="hidden" name="tab" value={tab}/><label>조회 월 <input type="month" name="month" defaultValue={month}/></label><button className={styles.btn}>조회</button></form>}
+    <nav className={styles.tabs}><Link className={styles.tab} href="/notices">공지사항</Link><Link className={`${styles.tab} ${tab==='schedule'?styles.tabOn:''}`} href={`/trainer?tab=schedule&month=${month}`}>시간표</Link><Link className={`${styles.tab} ${tab==='curriculum'?styles.tabOn:''}`} href={`/trainer?tab=curriculum&month=${month}`}>월간 커리큘럼</Link>{[['students','내 학생'],['metrics','내 지표'],['receipts','내 수납'],['profile','개인정보 변경']].map(([key,label])=><Link className={`${styles.tab} ${tab===key?styles.tabOn:''}`} key={key} href={`/trainer?tab=${key}&month=${month}`}>{label}</Link>)}</nav>
+    {(tab==='schedule'||tab==='curriculum'||tab==='metrics'||tab==='receipts')&&<form><input type="hidden" name="tab" value={tab}/><label>조회 월 <input type="month" name="month" defaultValue={month}/></label><button className={styles.btn}>조회</button></form>}
     {tab==='profile'&&<section className={styles.block}><h2>개인정보 변경</h2><p>로그인한 계정의 비밀번호를 변경합니다.</p><form action={trainerChangePassword} style={{display:'grid',gap:12,maxWidth:420}}><label>현재 비밀번호<input className={styles.input} name="currentPassword" type="password" autoComplete="current-password" required/></label><label>새 비밀번호<input className={styles.input} name="newPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label><label>새 비밀번호 확인<input className={styles.input} name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label><button className={styles.btn}>비밀번호 변경</button></form></section>}
     {tab==='schedule'&&<TrainerSchedule month={month} sessions={sessions.map(s=>({...s,coaching_students:s.coaching_students as unknown as {name:string;lesson_plan:string|null}|null}))} ownedIds={[...ownedIds]} teacherName={me.teacherName} attendance={attendance} closedIds={(scheduleClosures?.data??[]).map(r=>r.session_id)}/>}
     {tab==='curriculum'&&<TrainerCurriculum month={month} teacherName={me.teacherName} sessions={sessions.map(s=>({...s,coaching_students:s.coaching_students as unknown as {name:string}|null}))}/>}
-    {tab==='students'&&<section className={styles.block}><h2>담당 학생 {owned.length}명</h2><ul className={styles.respList}>{owned.map(s=><li key={s.id} className={styles.resp}><div className={styles.respHead}>{s.photo_path&&photos.get(s.photo_path)&&<img className={styles.studentPhotoThumb} src={photos.get(s.photo_path)??''} alt=""/>}<Link className={styles.btn} href={`/trainer?tab=students&student=${s.id}`}>{s.name}</Link><span className={styles.meta}>{s.birth_year?`${s.birth_year}년생 · `:''}{s.gender==='female'?'여':'남'} · {s.contact??'연락처 미입력'} · {s.residence??'거주지 미입력'}</span></div></li>)}</ul>
+    {tab==='metrics'&&<TrainerMetrics month={month} today={today()} teacherName={me.teacherName}/>}
+    {tab==='students'&&<section className={styles.block}><h2>담당 학생 {owned.length}명</h2><ul className={styles.respList}>{owned.map(s=><li key={s.id} className={styles.resp}><div className={styles.respHead}>{s.photo_path&&photos.get(s.photo_path)&&<img className={styles.studentPhotoThumb} src={photos.get(s.photo_path)??''} alt=""/>}<Link className={styles.btn} href={`/trainer?tab=students&student=${s.id}`}>{s.name}</Link><span className={styles.meta}>{s.birth_year?`${s.birth_year}년생 · `:''}{s.gender==='female'?'여':'남'} · {s.contact??'연락처 미입력'}</span></div></li>)}</ul>
       {selected&&<article style={{marginTop:16,padding:16,border:'1px solid #eadde5',borderRadius:10}}>
         <h3>{selected.name} · {selected.status==='active'?'수강생':selected.status==='waitlist'?'대기생':selected.status}</h3>
         {selected.photo_path&&photos.get(selected.photo_path)&&<img src={photos.get(selected.photo_path)??''} alt={`${selected.name} 학생 사진`} style={{display:'block',width:'min(100%,420px)',maxHeight:520,objectFit:'contain',margin:'0 auto 20px',borderRadius:12}}/>}
         <TrainerStudentPhotoManager key={selected.id} studentId={selected.id} photoUrl={selected.photo_path ? photos.get(selected.photo_path) ?? null : null}/>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12}}>{[
-          ['이름',selected.name],['연락처',selected.contact],['출생년도',selected.birth_year],['성별',selected.gender==='female'?'여성':'남성'],['사는 곳',selected.residence],['학생 상태',selected.status],['수강 상품',plans[selected.lesson_plan??'']],['월 수강료',selected.monthly_tuition?.toLocaleString('ko-KR')+'원'],['담임 선생님',selected.homeroom_teacher],['부담임 선생님',selected.assistant_teacher],['첫 시작일',selected.first_start_date],['학교',selected.school],['대학교',selected.university],['연기 레벨',selected.level],['이번 달 배정',sessions.filter(s=>s.student_id===selected.id&&s.lesson_date.startsWith(month)).length+'타임']
+          ['이름',selected.name],['연락처',selected.contact],['출생년도',selected.birth_year],['성별',selected.gender==='female'?'여성':'남성'],['학생 상태',selected.status],['수강 상품',plans[selected.lesson_plan??'']],['담임 선생님',selected.homeroom_teacher],['부담임 선생님',selected.assistant_teacher],['첫 시작일',selected.first_start_date],['학교',selected.school],['대학교',selected.university],['연기 레벨',selected.level],['이번 달 배정',sessions.filter(s=>s.student_id===selected.id&&s.lesson_date.startsWith(month)).length+'타임']
         ].map(([label,value])=><div key={String(label)} style={{border:'1px solid #eadde5',padding:10,borderRadius:8}}><small>{label}</small><br/><strong>{value||'미입력'}</strong></div>)}</div>
-        {selected.note&&<p style={{whiteSpace:'pre-wrap'}}>학생 메모: {selected.note}</p>}
         <section style={{marginTop:20,borderTop:'1px solid #f0e3eb',paddingTop:14}}><h4>수업·출결 이력</h4>{!historyResult?.data?.length&&<p>배정된 수업이 없습니다.</p>}{(historyResult?.data??[]).map((s,index)=>{const a=historyById.get(s.id);return <div key={s.id} style={{padding:'8px 0',borderBottom:'1px solid #eee'}}><strong>{selected?.lesson_plan?.startsWith('pair_')&&a?.status==='absent'?'결석 1회':`${(historyResult?.data??[]).length-index}회차`} · {s.lesson_date} {s.start_time.slice(0,5)} · {s.teacher_name}</strong> · {a?(attendanceLabels[a.status]??a.status):'미기록'}{a?.reason&&<p>{a.reason}</p>}{s.teacher_name===me.teacherName&&<details><summary>수업 피드백</summary><form action={saveLessonFeedback} style={{display:'grid',gap:8}}><input type='hidden' name='sessionId' value={s.id}/><textarea name='body' defaultValue={feedbackById.get(s.id)?.body??''} maxLength={3000} rows={3} required/><label><input type='checkbox' name='published' defaultChecked={feedbackById.get(s.id)?.published??false}/> 학생에게 공개</label><button className={styles.btn}>피드백 저장</button></form></details>}</div>})}</section>
         <section style={{marginTop:20,borderTop:'1px solid #f0e3eb',paddingTop:14}}><h4>상담 내용 기록</h4>
           <form action={trainerSaveConsultation} style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:9,marginBottom:14}}>
@@ -102,7 +103,7 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
             <label style={{gridColumn:'1 / -1'}}>후속 조치<input className={styles.input} name="nextAction" maxLength={500}/></label>
             <button className={styles.btn} type="submit">상담 내용 저장</button>
           </form>
-          {(consultationsResult?.data??[]).length===0?<p>기록된 상담 내용이 없습니다.</p>:(consultationsResult?.data??[]).map(c=><article key={c.id} style={{padding:'10px 0',borderTop:'1px solid #eee'}}><strong>{c.consultation_date}{c.consultation_time?` ${c.consultation_time.slice(0,5)}`:''} · {c.teacher??'담당 미정'}</strong>{c.note&&<p style={{whiteSpace:'pre-wrap',margin:'6px 0'}}>{c.note}</p>}{c.next_action&&<small>후속 조치: {c.next_action}{c.follow_up_date?` (연락 예정 ${c.follow_up_date})`:''}</small>}</article>)}
+          {(consultationsResult?.data??[]).length===0?<p>내가 기록한 상담 내용이 없습니다.</p>:(consultationsResult?.data??[]).map(c=><article key={c.id} style={{padding:'10px 0',borderTop:'1px solid #eee'}}><strong>{c.consultation_date}{c.consultation_time?` ${c.consultation_time.slice(0,5)}`:''} · {c.teacher??'담당 미정'}</strong>{c.note&&<p style={{whiteSpace:'pre-wrap',margin:'6px 0'}}>{c.note}</p>}{c.next_action&&<small>후속 조치: {c.next_action}{c.follow_up_date?` (연락 예정 ${c.follow_up_date})`:''}</small>}</article>)}
         </section>
       </article>}
     </section>}

@@ -89,3 +89,10 @@ export function missingFirstPackage({ students, packages, lessons, attendance }:
   const missing = new Set(lessons.filter(lesson => firstPackage.has(lesson.student_id) && lesson.lesson_date < firstPackage.get(lesson.student_id)! && attendance.get(lesson.id)?.deduct === true).map(lesson => lesson.student_id));
   return students.filter(student => student.lesson_plan?.startsWith('one_') && missing.has(student.id)).map(student => student.name);
 }
+
+/** 학생마다 결제한 서로 다른 수강 월을 세어 평균을 낸다. */
+export function averagePaidMonths(rows: { student_id: string; service_month: string }[]) {
+  const months = new Map<string, Set<string>>();
+  for (const row of rows) months.set(row.student_id, (months.get(row.student_id) ?? new Set()).add(row.service_month.slice(0, 7)));
+  return { students: months.size, average: months.size ? [...months.values()].reduce((sum, own) => sum + own.size, 0) / months.size : 0 };
+}
