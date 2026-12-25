@@ -21,7 +21,7 @@ export async function loadLessons(from: string, to: string) {
 export function openSeats(lessons: Lesson[], planById: Map<string, string | null>, closed: Set<string>): OpenSeat[] {
   const groups = new Map<string, Lesson[]>();
   for (const lesson of lessons) {
-    const key = `${lesson.lesson_date}|${lesson.start_time}|${lesson.teacher_name}`;
+    const key = `${lesson.lesson_date}|${hm(lesson.start_time)}|${lesson.teacher_name}`;
     groups.set(key, [...(groups.get(key) ?? []), lesson]);
   }
   return [...groups.values()].filter(group => group.length === 1 && isPair(planById.get(group[0].student_id)) && !closed.has(group[0].id))
