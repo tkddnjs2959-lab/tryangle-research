@@ -911,6 +911,9 @@ body:has(.page), body:has(.loginPage) { background:#f8f5f4; }
 .boardBar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:12px; }
 .boardNav, .boardTools { display:flex; align-items:center; gap:8px; }
 .boardNav strong { min-width:92px; font-size:18px; text-align:center; letter-spacing:-.03em; }
+.page .boardBar :is(.miniBtn,.iconBtn) { border-color:transparent; border-radius:999px; background:#f8f3f5; }
+.page .boardBar :is(.miniBtn,.iconBtn):hover { background:#f9e3ec; }
+.boardBar .segment, .boardBar .segment button { border-radius:999px; }
 .segment { display:inline-flex; padding:3px; border-radius:10px; background:#f1e8ec; }
 .segment button { min-height:32px; padding:0 15px; border:0; border-radius:8px; background:none; color:#70646b; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
 .segment button[aria-pressed=true] { background:#fff; color:#211b20; box-shadow:0 1px 4px #211b2022; }
