@@ -17,7 +17,7 @@
 - `/lessons/students/<학생 id>`는 학생 카드와 지난 일지, `/lessons/scripts`는 대본 보관함이다. 대본 전문은 저장하지 않고 제목과 파일 주소만 적는다.
 - `/admin/makeups`는 하루 휴강과 보강 대기를 관리한다. 2:1 휴강·결석만 보강 대기에 나온다. 보강은 `lesson_makeups`로 원래 수업과 잇고, 시간표에서 보강 수업을 지우면 다시 대기로 돌아간다.
 - `/admin/seats`는 앞으로 4주 중 2번 이상 한 명뿐인 2:1 자리와 시간이 맞는 학생(`coaching_students.preferred_slots`)을 보여 준다.
-- `scripts`, `lesson_logs`, `student_cards`, `lesson_makeups` 표가 필요하고 백업 엑셀에도 들어가므로 `20261225100000_lesson_logs_and_makeups.sql`을 코드보다 먼저 적용한다. 일지가 있는 수업은 삭제되지 않는다.
+- `scripts`, `lesson_logs`, `student_cards`, `lesson_makeups` 표가 필요하고 백업 엑셀에도 들어가므로 `20261225090644_lesson_logs_and_makeups.sql`을 코드보다 먼저 적용한다. 일지가 있는 수업은 삭제되지 않는다.
 
 ### 2026-12-25 업체 정보
 
