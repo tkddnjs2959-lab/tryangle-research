@@ -1,12 +1,13 @@
 'use server';
 
+import { friendly } from '@/lib/friendly-action';
 import { revalidatePath } from 'next/cache';
 import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
 
 const stages = ['new','contact_due','appointment','consulted','registered','closed'];
 
-export async function saveInquiryWorkflow(formData: FormData) {
+export const saveInquiryWorkflow = friendly(async (formData: FormData) => {
   if (!(await currentAdminIdentity())) throw new Error('관리자 로그인이 필요합니다.');
   const inquiryId = String(formData.get('inquiryId') ?? '');
   const stage = String(formData.get('stage') ?? '');
@@ -28,4 +29,4 @@ export async function saveInquiryWorkflow(formData: FormData) {
   if (error) throw new Error('상담 진행 정보를 저장하지 못했습니다.');
   revalidatePath('/admin/inquiries');
   revalidatePath('/admin/dashboard');
-}
+});

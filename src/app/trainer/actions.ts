@@ -1,4 +1,6 @@
 'use server';
+import { unwrap } from '@/lib/action-result';
+import { friendly } from '@/lib/friendly-action';
 import { getRecurringTuitionDue } from '@/lib/tuition-recurring-server';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -15,7 +17,7 @@ export async function trainerLogin(form: FormData) {
   redirect('/trainer');
 }
 export async function trainerLogout() { await signOutTrainer(); redirect('/admin/login'); }
-export async function saveTrainerScheduleAttendance(form: FormData) {
+export const saveTrainerScheduleAttendance = friendly(async (form: FormData) => {
   const identity=await trainerIdentity();
   if(!identity)throw new Error('다시 로그인해 주세요.');
   const sessionId=String(form.get('sessionId')??'');
@@ -25,9 +27,9 @@ export async function saveTrainerScheduleAttendance(form: FormData) {
   if(session.error||!session.data||session.data.teacher_name!==identity.teacherName)throw new Error('담당 수업만 출결을 입력할 수 있습니다.');
   const student=await client.from('coaching_students').select('id').eq('id',session.data.student_id).or(`homeroom_teacher.eq.${identity.teacherName},assistant_teacher.eq.${identity.teacherName}`).neq('status','archived').maybeSingle();
   if(student.error||!student.data)throw new Error('담당 학생만 출결을 입력할 수 있습니다.');
-  await saveAttendance(form);
+  unwrap(await saveAttendance(form));
   revalidatePath('/trainer');
-}
+});
 export async function trainerRecordTuition(form: FormData) {
   const identity=await trainerIdentity();
   if (!identity) redirect('/trainer/login');

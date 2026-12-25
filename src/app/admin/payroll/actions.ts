@@ -1,10 +1,11 @@
 'use server';
+import { friendly } from '@/lib/friendly-action';
 import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
 import { uuid, validDate } from '@/lib/learning';
 import { revalidatePath } from 'next/cache';
 const amounts=['base_amount','lesson_amount','allowance_amount','bonus_amount','income_tax','local_tax','insurance_amount','other_deduction'] as const;
-export async function savePayroll(form:FormData){
+export const savePayroll = friendly(async (form: FormData) => {
  const me=await currentAdminIdentity();
  if(!me||!['owner','admin'].includes(me.role))throw new Error('관리자만 급여를 입력할 수 있습니다.');
  const trainer=String(form.get('trainer_id')??''),month=String(form.get('payroll_month')??''),paid=String(form.get('paid_on')??'');
@@ -20,4 +21,4 @@ export async function savePayroll(form:FormData){
  const r=await db().from('trainer_payroll').upsert({trainer_id:trainer,payroll_month:month+'-01',teacher_name:t.data.display_name,...values,calculation_note:calculation,memo,paid_on:paid||null,updated_by:me.accountId,updated_at:new Date().toISOString()},{onConflict:'trainer_id,payroll_month'});
  if(r.error)throw new Error('급여를 저장하지 못했습니다.');
  revalidatePath('/admin/payroll');
-}
+});

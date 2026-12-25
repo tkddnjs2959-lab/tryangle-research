@@ -7,36 +7,41 @@ import styles from './admin.module.css';
 import { logout } from './actions';
 
 const groups = [
-  { id: 'overview', label: '운영·재무', items: [
-    { id: 'dashboard', href: '/admin/dashboard', label: '운영 현황' },
-    { id: 'receipts', href: '/admin/operations/receipts', label: '월 수납' },
-    { id: 'revenue', href: '/admin/revenue', label: '매출 분석' },
-    { id: 'costs', href: '/admin/operations/costs', label: '비용·수익성' },
-    { id: 'closing', href: '/admin/operations/closing', label: '월 마감' },
-    { id: 'payroll', href: '/admin/payroll', label: '급여 관리' },
+  { id: 'home', label: '홈', items: [
+    { id: 'dashboard', href: '/admin/dashboard', label: '홈' },
   ] },
-  { id: 'lessons', label: '수업 운영', items: [
+  { id: 'lessons', label: '시간표', items: [
     { id: 'schedule', href: '/admin/operations/schedule', label: '수업 시간표' },
-    { id: 'learning', href: '/learning', label: '커리큘럼' },
+    { id: 'learning', href: '/learning', label: '커리큘럼·출결' },
   ] },
-  { id: 'people', label: '학생·선생님', items: [
-    { id: 'coaching', href: '/admin/coaching', label: '학생·등록' },
-    { id: 'accounts', href: '/admin/accounts', label: '선생님 관리' },
+  { id: 'people', label: '학생', items: [
+    { id: 'coaching', href: '/admin/coaching', label: '학생 목록' },
+    { id: 'consultations', href: '/admin/inquiries', label: '상담 문의' },
+    { id: 'calendar', href: '/admin/calendar', label: '상담 달력' },
   ] },
-  { id: 'communication', label: '상담·공지', items: [
-    { id: 'calendar', href: '/admin/calendar', label: '상담·시작일 달력' },
-    { id: 'consultations', href: '/admin/inquiries', label: '상담문의' },
+  { id: 'receipts', label: '수납', items: [
+    { id: 'receipts', href: '/admin/operations/receipts', label: '수납' },
+  ] },
+  { id: 'finance', label: '경영', items: [
+    { id: 'revenue', href: '/admin/revenue', label: '손익 보고' },
+    { id: 'costs', href: '/admin/operations/costs', label: '비용' },
+    { id: 'payroll', href: '/admin/payroll', label: '급여' },
+  ] },
+  { id: 'settings', label: '설정', items: [
+    { id: 'accounts', href: '/admin/accounts', label: '선생님 계정' },
     { id: 'notices', href: '/notices', label: '공지사항' },
   ] },
 ] as const;
 
 type ActiveTab = 'payroll' | 'revenue' | 'dashboard' | 'receipts' | 'costs' | 'closing' | 'schedule' | 'learning' | 'coaching' | 'accounts' | 'calendar' | 'consultations' | 'notices' | 'class';
 
-export default function AdminTabs({ active }: { active: ActiveTab }) {
+export default function AdminTabs({ active: tab }: { active: ActiveTab }) {
+  // 월 마감 상세는 손익 보고에서, 기수 화면은 학생 메뉴에서 들어간다.
+  const active = tab === 'closing' ? 'revenue' : tab === 'class' ? 'coaching' : tab;
   const pathname = usePathname();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   useEffect(() => setPendingHref(null), [pathname]);
-  const current = groups.find(group => group.items.some(item => item.id === active)) ?? groups[2];
+  const current = groups.find(group => group.items.some(item => item.id === active)) ?? groups[0];
   const navLink = (href: string) => ({
     'aria-busy': pendingHref === href || undefined,
     onClick: () => { if (pathname !== href) setPendingHref(href); },
@@ -52,11 +57,11 @@ export default function AdminTabs({ active }: { active: ActiveTab }) {
       </nav>
       <form action={logout}><button className={styles.adminNavLogout} type="submit">로그아웃</button></form>
     </div>
-    <nav className={styles.adminNavSecondary} aria-label={`${current.label} 하위 메뉴`}>
+    {current.items.length > 1 && <nav className={styles.adminNavSecondary} aria-label={`${current.label} 하위 메뉴`}>
       {current.items.map(item => <Link key={item.id} href={item.href}
         aria-current={item.id === active ? 'page' : undefined}
         className={`${styles.adminNavItem} ${item.id === active ? styles.adminNavItemOn : ''} ${pendingHref === item.href ? styles.tabPending : ''}`}
         {...navLink(item.href)}>{item.label}</Link>)}
-    </nav>
+    </nav>}
   </div>;
 }

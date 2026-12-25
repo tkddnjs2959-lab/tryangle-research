@@ -27,7 +27,7 @@ Vercel's project-level Ignored Build Step also requires a Git clone (`.git`), Gi
 
 - Admin branding is `JAUT 매체연기` / `매체연기 어드민`.
 - Admin login exposes Google login only. Do not restore a password form.
-- `/admin` leads to the media-acting student management flow at `/admin/coaching`.
+- `/admin` leads to the home screen at `/admin/dashboard`. Student management stays at `/admin/coaching`.
 - Homepage daily visit totals appear in `/admin/inquiries`.
 
 ## Recovery and cleanup

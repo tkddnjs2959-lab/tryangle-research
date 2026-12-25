@@ -1,4 +1,5 @@
 'use server';
+import { friendly } from '@/lib/friendly-action';
 import { loadPrivatePaymentSchedule } from '@/lib/private-payment-server';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/supabase';
@@ -10,7 +11,7 @@ function refresh(){
   revalidatePath('/admin/operations/closing');
   revalidatePath('/trainer');
 }
-export async function requestPrivateDeferral(form:FormData){
+export const requestPrivateDeferral = friendly(async (form: FormData) => {
   const me=await requireLearning();
   const studentId=String(form.get('studentId')??'');
   const due=String(form.get('dueOn')??'');
@@ -35,8 +36,8 @@ export async function requestPrivateDeferral(form:FormData){
     :await client.from('private_tuition_deferrals').insert({student_id:studentId,due_on:due,...values});
   if(saved.error)throw new Error('연기 요청을 저장하지 못했습니다.');
   refresh();
-}
-export async function decidePrivateDeferral(form:FormData){
+});
+export const decidePrivateDeferral = friendly(async (form: FormData) => {
   const owner=await currentAdminIdentity();
   if(owner?.role!=='owner')throw new Error('대표 계정 권한이 필요합니다.');
   const id=String(form.get('id')??''),status=String(form.get('decision')??'');
@@ -44,4 +45,4 @@ export async function decidePrivateDeferral(form:FormData){
   const r=await db().from('private_tuition_deferrals').update({status,decided_by:owner.accountId,decided_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('id,student_id,due_on').maybeSingle();
   if(r.error||!r.data)throw new Error('이미 처리되었거나 요청을 찾을 수 없습니다.');
   refresh();
-}
+});

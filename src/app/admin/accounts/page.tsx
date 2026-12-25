@@ -1,3 +1,4 @@
+import ActionForm from '@/app/learning/ActionForm';
 import { redirect } from 'next/navigation';
 import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
@@ -6,7 +7,7 @@ import { saveTrainerAccount } from './actions';
 import styles from '../admin.module.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '선생님 관리 · 어드민', robots: { index: false, follow: false } };
+export const metadata = { title: '선생님 계정 · 매체연기 어드민', robots: { index: false, follow: false } };
 const field = { display: 'grid', gap: 5, minWidth: 180, flex: '1 1 180px' } as const;
 const row = { display: 'flex', gap: 10, flexWrap: 'wrap' } as const;
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
@@ -21,12 +22,12 @@ export default async function AccountsPage() {
   if (result.error) throw new Error('선생님 정보를 조회하지 못했습니다.');
   const accounts = result.data ?? [];
   return <main className={styles.page}>
-    <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>선생님 관리</h1></div></header>
+    <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>선생님 계정</h1></div></header>
     <AdminTabs active="accounts" />
     <details className={`${styles.block} ${styles.entryPanel}`}>
       <summary>새 선생님 등록 <span>기본 정보와 로그인 계정을 함께 등록합니다.</span></summary>
       <p>기본 정보와 로그인 계정을 함께 등록합니다. 비밀번호는 12자 이상이며 저장 후 다시 볼 수 없습니다.</p>
-      <form action={saveTrainerAccount} style={{ display: 'grid', gap: 14 }}>
+      <ActionForm resetOnSuccess action={saveTrainerAccount} style={{ display: 'grid', gap: 14 }}>
         <div style={row}>
           <label style={field}>선생님 이름<input className={styles.input} name="displayName" required maxLength={80} /></label>
           <label style={field}>나이<input className={styles.input} name="age" type="number" min={1} max={120} /></label>
@@ -44,7 +45,7 @@ export default async function AccountsPage() {
           <label style={{ alignSelf: 'end' }}><input type="checkbox" name="active" defaultChecked /> 로그인 활성</label>
         </div>
         <div><button className={styles.btn} type="submit">선생님 등록</button></div>
-      </form>
+      </ActionForm>
     </details>
     <section className={styles.block}>
       <h2>등록된 선생님 {accounts.length}명</h2>
@@ -53,7 +54,7 @@ export default async function AccountsPage() {
       {accounts.map(a => <details key={a.id} style={{ border: '1px solid #eadde5', borderRadius: 10, padding: 14, marginTop: 10 }}>
         {a.locked_at && <p role="alert">로그인 5회 실패로 잠겼습니다. 새 비밀번호를 설정하고 저장하면 잠금이 해제됩니다.</p>}
         <summary style={{ cursor: 'pointer', fontWeight: 700 }}>{a.display_name} · {a.active ? '로그인 활성' : '로그인 비활성'} <small style={{ marginLeft: 8, fontWeight: 400 }}>{a.phone || a.email || ''}</small></summary>
-        <form action={saveTrainerAccount} style={{ display: 'grid', gap: 14, paddingTop: 16 }}>
+        <ActionForm resetOnSuccess action={saveTrainerAccount} style={{ display: 'grid', gap: 14, paddingTop: 16 }}>
           <input type="hidden" name="id" value={a.id} />
           <div style={row}>
             <label style={field}>선생님 이름<input className={styles.input} name="displayName" defaultValue={a.display_name} required maxLength={80} /></label>
@@ -72,7 +73,7 @@ export default async function AccountsPage() {
             <label style={{ alignSelf: 'end' }}><input type="checkbox" name="active" defaultChecked={a.active} /> 로그인 활성</label>
           </div>
           <div><button className={styles.btn} type="submit">변경 저장</button></div>
-        </form>
+        </ActionForm>
       </details>)}
     </section>
   </main>;

@@ -866,3 +866,133 @@
 .revenueDetailTable table { width:100%; min-width:530px; }
 .revenueDetailTable thead th { position:sticky; top:0; z-index:1; background:#f8f6f7; }
 @media(max-width:760px) { .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* ---------- 관리자 공용 조각 ---------- */
+body:has(.page), body:has(.loginPage) { background:#f8f5f4; }
+.danger { color:#b42318; }
+.page .miniBtn { text-decoration:none; display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:0 12px; border:1px solid #ddcbd5; border-radius:8px; background:#fff; color:#5b334b; font:inherit; font-size:13px; font-weight:700; cursor:pointer; list-style:none; }
+.page .miniBtn::-webkit-details-marker { display:none; }
+.page .miniBtn:hover { border-color:#b8316a; background:#f9eef2; }
+.page .miniBtn:disabled { opacity:.5; cursor:default; }
+.page .dangerBtn { border-color:#eab6b2; color:#b42318; }
+.page .iconBtn { width:40px; height:40px; border:1px solid #e8dddf; border-radius:10px; background:#fff; color:#211b20; font-size:22px; line-height:1; cursor:pointer; }
+.page .iconBtn:hover { border-color:#b8316a; }
+.inlinePanel { max-width:300px; margin-top:8px; padding:12px; border:1px solid #eadde5; border-radius:10px; background:#fff; color:#211b20; }
+.formGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); align-items:end; gap:12px; }
+.formGrid label { display:grid; gap:6px; min-width:0; color:#51474b; font-size:12px; font-weight:700; }
+.formGrid :is(input,select,textarea) { width:100%; min-height:42px; padding:9px 11px; border:1px solid #e8dddf; border-radius:10px; background:#fff; color:#211b20; font:inherit; font-size:14px; font-weight:400; }
+.formGrid > button { min-height:42px; }
+.formNarrow { grid-template-columns:minmax(0,1fr); max-width:700px; }
+.dueBadge { display:inline-block; margin-top:5px; padding:3px 8px; border-radius:999px; font-size:12px; font-weight:700; }
+.chip { min-height:36px; padding:0 13px; border:1px solid #e3d5da; border-radius:999px; background:#fff; color:#3a2a33; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+.chip:hover { border-color:#b8316a; background:#f9eef2; }
+.chipOn, .chipOn:hover { border-color:#b8316a; background:#b8316a; color:#fff; }
+.studentName { min-height:32px; padding:0; border:0; background:none; color:#211b20; font:inherit; font-size:17px; font-weight:800; text-align:left; text-decoration:underline; text-decoration-color:#e0b9c8; text-underline-offset:4px; cursor:pointer; }
+.studentName:hover { color:#a7295b; }
+.studentPlan { color:#5e5057; font-size:13px; font-weight:700; }
+
+.page .receiptDateForm { flex-wrap:wrap; min-width:180px; }
+.receiptDateForm > small { flex-basis:100%; margin:0; }
+.page .receiptDateForm input { flex:1 1 120px; min-width:0; min-height:36px; padding:0 8px; border:1px solid #e8dddf; border-radius:8px; background:#fff; color:#211b20; font:inherit; }
+
+/* ---------- 시간표 ---------- */
+.boardBar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:12px; }
+.boardNav, .boardTools { display:flex; align-items:center; gap:8px; }
+.boardNav strong { min-width:92px; font-size:18px; text-align:center; letter-spacing:-.03em; }
+.segment { display:inline-flex; padding:3px; border-radius:10px; background:#f1e8ec; }
+.segment button { min-height:32px; padding:0 15px; border:0; border-radius:8px; background:none; color:#70646b; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+.segment button[aria-pressed=true] { background:#fff; color:#211b20; box-shadow:0 1px 4px #211b2022; }
+.moreMenu { position:relative; }
+.moreMenu > div { position:absolute; z-index:20; right:0; display:grid; gap:8px; width:230px; margin-top:6px; padding:12px; border:1px solid #e8dddf; border-radius:12px; background:#fff; box-shadow:0 12px 30px #211b2022; }
+.moreMenu label { display:grid; gap:5px; color:#70646b; font-size:12px; font-weight:700; }
+.boardStatus p { margin:0 0 12px; font-weight:700; }
+.weekView { overflow-x:auto; }
+.dayView { display:none; }
+.monthView { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; padding:6px; border-radius:12px; background:#fff; }
+.lessonControls { display:grid; gap:8px; justify-items:start; padding-bottom:10px; }
+.lessonControls + .lessonControls { padding-top:10px; border-top:1px dashed #efd8e6; }
+.lessonControls :is(button,select,input) { min-height:32px; padding:3px 9px; border:1px solid #ddcbd5; border-radius:7px; background:#fff; color:#372332; font:inherit; font-size:12px; font-weight:700; }
+.timeChange summary { cursor:pointer; font-size:12px; font-weight:700; }
+.timeChange form { display:grid; gap:8px; margin-top:8px; }
+.timeChange label { display:grid; gap:4px; font-size:12px; font-weight:700; }
+.timeChange small { color:#80576e; }
+
+/* ---------- 상담 달력 ---------- */
+.calGrid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); overflow:hidden; border:1px solid #e8dfe5; border-radius:12px; background:#fff; }
+.calHead { padding:8px; background:#f9edf4; color:#4b3040; text-align:center; }
+.calCell { min-width:0; min-height:100px; padding:5px; border-top:1px solid #eee4ea; border-right:1px solid #eee4ea; }
+.calOutside { background:#f8f6f7; }
+.calToday { background:#fff8e8; }
+.calDay { color:#372435; font-weight:700; }
+.calDay span { display:none; }
+.calEvents { display:grid; gap:3px; margin-top:5px; }
+.calEvents a { overflow:hidden; padding:3px 5px; border-radius:5px; background:#fbe4f0; color:#392b37; font-size:11px; text-decoration:none; text-overflow:ellipsis; white-space:nowrap; }
+.calEvents a.calStart { background:#e1f1fa; }
+
+@media (max-width:700px) {
+  .page :is(input,select,textarea) { font-size:16px; }
+  .page .block { padding:16px 14px; }
+  .page .adminNavPrimary { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .page .topbar { margin-bottom:18px; padding-bottom:14px; }
+  .page .adminNav { margin-bottom:20px; }
+
+  .weekView { display:none; }
+  .dayView { display:block; }
+  .dayView h2 { margin:16px 0 8px; font-size:17px; }
+  .boardBar, .boardNav, .boardTools { width:100%; justify-content:space-between; }
+  .boardNav strong { flex:1; }
+  .page .iconBtn, .page .miniBtn, .chip { min-height:44px; }
+  .page .iconBtn { width:44px; }
+  .segment button { min-height:38px; }
+  .dayChips { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+  .dayChips button { display:grid; justify-items:center; gap:1px; min-height:62px; padding:6px 0; border:1px solid #e8dddf; border-radius:10px; background:#fff; color:#3a2a33; font:inherit; cursor:pointer; }
+  .dayChips small { font-size:11px; }
+  .dayChips b { font-size:16px; }
+  .dayChips .dayToday { border-color:#b8316a; }
+  .dayChips button[aria-pressed=true] { border-color:#211b20; background:#211b20; color:#fff; }
+  .lessonControls :is(button,select,input) { min-height:42px; font-size:14px; }
+  .monthView { grid-template-columns:minmax(0,1fr); }
+  .monthView .monthPad { display:none; }
+
+  .calGrid { grid-template-columns:minmax(0,1fr); }
+  .calCell { display:grid; grid-template-columns:86px minmax(0,1fr); align-items:start; gap:8px; min-height:0; padding:10px 12px; border-right:0; }
+  .calGrid :is(.calHead,.calOutside,.calEmpty) { display:none; }
+  .calDay { padding:7px 0; }
+  .calDay span { display:inline; }
+  .calEvents { margin:0; }
+  .calEvents a { padding:9px 10px; font-size:14px; white-space:normal; }
+
+  .page .receiptTableWrap .stackTable, .page .receiptTableWrap .stackTable tbody { display:block; min-width:0; }
+  .stackTable thead { display:none; }
+  .page .stackTable tr { display:block; margin-bottom:10px; padding:6px 12px; border:1px solid #e8dddf; border-radius:12px; }
+  .page .stackTable td { display:grid; grid-template-columns:88px minmax(0,1fr); align-items:start; gap:10px; padding:8px 0; border-bottom:1px solid #f1e8eb; text-align:left; }
+  .page .stackTable td:last-child { border-bottom:0; }
+  .stackTable td::before { content:attr(data-label); color:#70646b; font-size:12px; font-weight:700; }
+  .page .stackTable .pairDueOverdue { border-color:#f3b4b4; background:#fff5f5; }
+  .page .stackTable :is(.pairDueToday,.pairDueSoon,.pairDueWeek) { border-color:#f0d3a8; background:#fffaf2; }
+  .page .stackTable tr > td { background:none; }
+
+  .page :is(.receiptFilters,.studentFilters,.toolbar) :is(input,select,textarea) { width:100%; min-width:0; }
+  .page .studentFilters label { flex:1 1 28%; min-width:0; }
+  .page .studentFilters label:has(input) { flex-basis:60%; }
+  .page .block label > .input { width:100%; min-width:0; }
+  .page .receiptDateForm { min-width:0; }
+
+  .page .studentList { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .page .studentList .resp { padding:12px 14px; }
+  .page .studentList .respHead { gap:3px; margin:0; }
+  .studentList .studentExtra { display:none; }
+}
+
+/* 월별 막대와 월별 비용 표 */
+.monthCosts :is(th,td) { white-space:nowrap; }
+.salesBars { display:flex; align-items:flex-end; gap:8px; height:180px; }
+.salesBars > div { flex:1 1 0; min-width:0; text-align:center; font-size:12px; }
+@media (max-width:700px) {
+  .salesBars { gap:3px; height:150px; }
+  .salesBars > div { font-size:10px; }
+  .salesBars .salesAmount { display:none; }
+  .monthCosts thead { display:none; }
+  .monthCosts tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .monthCosts td::before { content:attr(data-month); display:block; color:#70646b; font-size:11px; }
+}

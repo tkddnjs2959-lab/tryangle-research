@@ -1,4 +1,5 @@
 'use server';
+import { friendly } from '@/lib/friendly-action';
 import { revalidatePath } from 'next/cache';
 import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
@@ -7,7 +8,7 @@ const uuid = /^[0-9a-f-]{36}$/i;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const validDate = (value: string) => datePattern.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
 
-export async function saveConsultation(form: FormData) {
+export const saveConsultation = friendly(async (form: FormData) => {
   if (!(await currentAdminIdentity())) throw new Error('로그인이 필요합니다.');
   const id = String(form.get('id') ?? '');
   const studentId = String(form.get('studentId') ?? '');
@@ -33,13 +34,13 @@ export async function saveConsultation(form: FormData) {
   }
   revalidatePath('/admin/calendar');
   revalidatePath('/admin/coaching');
-}
+});
 
-export async function deleteConsultation(form:FormData){
+export const deleteConsultation = friendly(async (form: FormData) => {
  if(!(await currentAdminIdentity()))throw new Error('로그인이 필요합니다.');
  const id=String(form.get('id')??'');
  if(!uuid.test(id))throw new Error('상담 기록을 확인해 주세요.');
  const r=await db().from('coaching_consultations').delete().eq('id',id).select('id').maybeSingle();
  if(r.error||!r.data)throw new Error('상담 기록을 삭제하지 못했습니다.');
  revalidatePath('/admin/calendar');revalidatePath('/admin/coaching');revalidatePath('/trainer');
-}
+});

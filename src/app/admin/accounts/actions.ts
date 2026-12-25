@@ -1,4 +1,5 @@
 'use server';
+import { friendly } from '@/lib/friendly-action';
 import { revalidatePath } from 'next/cache';
 import { currentAdminIdentity } from '@/lib/admin-auth';
 import { passwordHash } from '@/lib/trainer-auth';
@@ -13,7 +14,7 @@ const optional = (value: FormDataEntryValue | null, max: number) => {
   if (text.length > max) throw new Error('입력 가능한 글자 수를 초과했습니다.');
   return text || null;
 };
-export async function saveTrainerAccount(form: FormData) {
+export const saveTrainerAccount = friendly(async (form: FormData) => {
   await requireManager();
   const id = String(form.get('id') ?? '');
   const loginId = String(form.get('loginId') ?? '').trim().toLowerCase();
@@ -50,4 +51,4 @@ export async function saveTrainerAccount(form: FormData) {
   if (result.error || !result.data) throw new Error('선생님 정보를 저장하지 못했습니다. 로그인 아이디 중복 여부를 확인해 주세요.');
   if (id && (!active || password)) await client.from('trainer_sessions').update({ revoked_at: new Date().toISOString() }).eq('account_id', id).is('revoked_at', null);
   revalidatePath('/admin/accounts');
-}
+});

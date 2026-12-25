@@ -9,7 +9,9 @@ import styles from '../admin.module.css';
 import AddCoachingStudentForm from './AddCoachingStudentForm';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '1:1 매체연기 코칭 · 어드민', robots: { index: false, follow: false } };
+export const metadata = { title: '학생 목록 · 매체연기 어드민', robots: { index: false, follow: false } };
+
+const planNames: Record<string, string> = { one_lead: '1:1 대표', one_team: '1:1 소속', pair_once: '2:1 주 1회', pair_twice: '2:1 주 2회' };
 
 export default async function CoachingAdminPage({ searchParams }: { searchParams: Promise<{ gender?: string; age?: string; status?: string; page?: string; q?: string }> }) {
   if (!(await isLoggedIn())) redirect('/admin/login');
@@ -58,7 +60,7 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
       <header className={styles.topbar}>
         <div>
           <div className={styles.brand}>JAUT 매체연기</div>
-          <h1 className={styles.h1}>학생·등록</h1>
+          <h1 className={styles.h1}>학생 목록</h1>
         </div>
       </header>
 
@@ -77,13 +79,13 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
       {active.length === 0 ? (
         <p className={styles.empty}>등록된 학생이 없습니다. 위에서 추가해주세요.</p>
       ) : (
-        <ul className={styles.respList}>
+        <ul className={`${styles.respList} ${styles.studentList}`}>
           {active.map((s) => (
             <li key={s.id} className={styles.resp}>
               <div className={styles.respHead}>
                 <StudentDetails student={s} account={accounts.get(s.id)??null} consultations={consultationsByStudent.get(s.id) ?? []} photoUrl={s.photoPath ? photoUrls.get(s.photoPath) ?? null : null} />
-                
-                <span className={styles.meta}>
+                <span className={styles.studentPlan}>{s.lessonPlan ? planNames[s.lessonPlan] ?? '상품 미정' : '상품 미정'} · {s.homeroomTeacher ?? '담임 미배정'}</span>
+                <span className={`${styles.meta} ${styles.studentExtra}`}>
                   {[s.birthYear && `${s.birthYear}년생`, s.gender === 'female' ? '여' : '남', s.contact]
                     .concat(s.residence ? [`사는 곳 ${s.residence}`] : [])
                     .concat(s.school ? [s.school] : [])
@@ -92,14 +94,12 @@ export default async function CoachingAdminPage({ searchParams }: { searchParams
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
-                <span className={styles.meta}>수강 시작 {s.firstStartDate ?? startDates.get(s.id) ?? '미배정'} · 월 수강료 {s.monthlyTuition === null ? '미설정' : s.monthlyTuition.toLocaleString('ko-KR') + '원'}</span>
-                <span className={styles.meta}>다음 상담 {upcoming.has(s.id)?`${upcoming.get(s.id)!.date} ${upcoming.get(s.id)!.time?.slice(0,5)??'시간 미정'}`:'예정 없음'}</span>
+                <span className={`${styles.meta} ${styles.studentExtra}`}>수강 시작 {s.firstStartDate ?? startDates.get(s.id) ?? '미배정'} · 월 수강료 {s.monthlyTuition === null ? '미설정' : s.monthlyTuition.toLocaleString('ko-KR') + '원'}</span>
+                <span className={`${styles.meta} ${upcoming.has(s.id)?'':styles.studentExtra}`}>다음 상담 {upcoming.has(s.id)?`${upcoming.get(s.id)!.date} ${upcoming.get(s.id)!.time?.slice(0,5)??'시간 미정'}`:'예정 없음'}</span>
                 {s.actor && <span className={styles.linkTag}>퍼스널 브랜딩 연동</span>}
               </div>
 
-              <div className={styles.studentActions}>
-                {s.actor && <Link href={`/admin/${s.actor.id}`} className={styles.back}>연동 상세</Link>}
-              </div>
+              {s.actor && <div className={styles.studentActions}><Link href={`/admin/${s.actor.id}`} className={styles.back}>연동 상세</Link></div>}
             </li>
           ))}
         </ul>

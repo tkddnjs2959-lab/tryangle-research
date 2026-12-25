@@ -1,10 +1,11 @@
 'use server';
+import { friendly } from '@/lib/friendly-action';
 import { revalidatePath } from 'next/cache';
 import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
 import { validWeeklySchedule } from '@/lib/recurring-schedule';
 
-export async function saveStudentPreferences(form: FormData) {
+export const saveStudentPreferences = friendly(async (form: FormData) => {
   if (!(await currentAdminIdentity())) throw new Error('로그인이 필요합니다.');
   const id = String(form.get('id') ?? '');
   const name = String(form.get('name') ?? '').trim();
@@ -48,4 +49,4 @@ export async function saveStudentPreferences(form: FormData) {
   revalidatePath('/admin/coaching');
   revalidatePath('/admin/calendar');
   revalidatePath('/admin/operations/schedule');
-}
+});
