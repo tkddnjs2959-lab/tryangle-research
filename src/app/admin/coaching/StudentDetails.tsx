@@ -21,6 +21,7 @@ export default function StudentDetails({ student, account, consultations = [], p
   const [open, setOpen] = useState(false);
   const [section, setSection] = useState<'profile' | 'attendance'>('profile');
   const [error, setError] = useState('');
+  const [temporaryPassword, setTemporaryPassword] = useState<string|null>(null);
   const status = ({ active: { label: '수강생', color: '#197047', background: '#e6f7ed' }, waitlist: { label: '대기생', color: '#9a3a76', background: '#fdeaf4' }, unregistered: { label: '미등록', color: '#815b15', background: '#fff4d8' }, prospective: { label: '미등록', color: '#815b15', background: '#fff4d8' }, leave: { label: '휴학생', color: '#315eaa', background: '#eaf2ff' }, withdrawn: { label: '퇴원생', color: '#66616b', background: '#f0eef2' }, done: { label: '퇴원생', color: '#66616b', background: '#f0eef2' }, archived: { label: '퇴원생', color: '#66616b', background: '#f0eef2' } } as Record<string, { label: string; color: string; background: string }>)[student.status] ?? { label: '미등록', color: '#815b15', background: '#fff4d8' };
   return <>
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap' }}>
@@ -28,11 +29,11 @@ export default function StudentDetails({ student, account, consultations = [], p
       <button type="button" className={styles.btn} onClick={() => setOpen(true)}>{student.name}</button>
       <span aria-label={`학생 상태: ${status.label}`} style={{ display: 'inline-block', padding: '3px 8px', borderRadius: 999, fontSize: 12, fontWeight: 700, lineHeight: 1.4, color: status.color, background: status.background }}>{status.label}</span>
     </span>
-    {open && <div role="presentation" style={{ position:'fixed', inset:0, zIndex:100, background:'rgba(17,10,16,.76)', display:'grid', placeItems:'center', padding:12 }} onClick={() => setOpen(false)}>
+    {open && <div role="presentation" style={{ position:'fixed', inset:0, zIndex:100, background:'rgba(17,10,16,.76)', display:'grid', placeItems:'center', padding:12 }} onClick={() => { setOpen(false); setTemporaryPassword(null); }}>
       <section role="dialog" aria-modal="true" aria-label={student.name + ' 학생 상세'} onClick={event => event.stopPropagation()} style={{ width:'min(960px,100%)', maxHeight:'calc(100vh - 24px)', overflowY:'auto', background:'#fff', color:'#271c25', borderRadius:18, boxShadow:'0 20px 60px rgba(0,0,0,.3)', padding:'clamp(16px,3vw,28px)' }}>
         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:12, borderBottom:'1px solid #f0e3eb', paddingBottom:12, marginBottom:14 }}>
           <div><h2 style={{ margin:0, fontSize:22 }}>{student.name} 학생 정보</h2><small style={{ color:'#765d6c' }}>기본 정보, 수강 조건, 상담 기록을 한곳에서 확인합니다.</small></div>
-          <button type="button" className={styles.btn} onClick={() => setOpen(false)}>닫기</button>
+          <button type="button" className={styles.btn} onClick={() => { setOpen(false); setTemporaryPassword(null); }}>닫기</button>
         </div>
         <nav aria-label="학생 상세 구분" style={{display:'flex',gap:8,marginBottom:18}}><button type="button" className={section==='profile'?styles.btn:styles.ghost} onClick={()=>setSection('profile')}>개인정보</button><button type="button" className={section==='attendance'?styles.btn:styles.ghost} onClick={()=>setSection('attendance')}>출결·결제</button></nav>
         {section==='profile' && <>
@@ -66,8 +67,8 @@ export default function StudentDetails({ student, account, consultations = [], p
         <section style={{marginTop:20,padding:16,border:'1px solid #eadde5',borderRadius:12}}><h3>학생 로그인 정보</h3>
           <p>아이디: <strong>{account?.login_id??suggestStudentLoginId(student.name,student.contact??'')??'생성할 수 없음'}</strong> {account?account.active?'· 사용 중':'· 비활성':'· 미발급'}</p>
           {account&&<p>발급일 {account.issued_at.slice(0,10)} · 마지막 로그인 {account.last_login_at?.slice(0,10)??'없음'} · {account.locked_at?'잠김':account.must_change_password?'첫 로그인 시 비밀번호 변경 필요':'비밀번호 설정 완료'}</p>}
-          <p>초기 비밀번호: 123412341234 · 첫 로그인과 초기화 후에는 변경이 필요합니다.</p>
-          <form action={async form=>{try{await manageStudentAccount(form);setError('');}catch(err){setError(err instanceof Error?err.message:'계정을 변경하지 못했습니다.');}}} style={{display:'flex',flexWrap:'wrap',gap:8}}><input type="hidden" name="studentId" value={student.id}/>{account?<><button className={styles.ghost} name="operation" value="reset">비밀번호 초기화</button><button className={styles.ghost} name="operation" value={account.active?'disable':'enable'}>{account.active?'계정 비활성':'계정 활성화'}</button></>:<><label style={fieldStyle}>발급 아이디 확인<input className={styles.input} name="loginId" defaultValue={suggestStudentLoginId(student.name,student.contact??'')??''} pattern="[a-z]{1,12}\.[a-z]{1,20}[0-9]{4}" required/></label><button className={styles.btn} name="operation" value="issue">학생 계정 발급</button></>}</form>
+          {temporaryPassword?<p role="status">임시 비밀번호: <strong>{temporaryPassword}</strong> · 지금만 표시됩니다. 학생에게 바로 전달해 주세요.</p>:<p>계정 발급이나 비밀번호 초기화를 하면 학생별 임시 비밀번호가 한 번 표시됩니다.</p>}
+          <form action={async form=>{try{setTemporaryPassword(await manageStudentAccount(form));setError('');}catch(err){setError(err instanceof Error?err.message:'계정을 변경하지 못했습니다.');}}} style={{display:'flex',flexWrap:'wrap',gap:8}}><input type="hidden" name="studentId" value={student.id}/>{account?<><button className={styles.ghost} name="operation" value="reset">비밀번호 초기화</button><button className={styles.ghost} name="operation" value={account.active?'disable':'enable'}>{account.active?'계정 비활성':'계정 활성화'}</button></>:<><label style={fieldStyle}>발급 아이디 확인<input className={styles.input} name="loginId" defaultValue={suggestStudentLoginId(student.name,student.contact??'')??''} pattern="[a-z]{1,12}\.[a-z]{1,20}[0-9]{4}" required/></label><button className={styles.btn} name="operation" value="issue">학생 계정 발급</button></>}</form>
           {error&&<p role="alert" className={styles.error}>{error}</p>}
         </section>
         <section style={{ marginTop:20, borderTop:'1px solid #f0e3eb', paddingTop:14 }}>
