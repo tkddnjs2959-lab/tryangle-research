@@ -19,6 +19,7 @@ const tables: Table[] = [
   { table: 'operating_expenses', sheet: '비용', order: ['expense_date', 'id'], columns: [['expense_date', '발생일'], ['category', '분류'], ['description', '내용'], ['amount', '금액'], ['id', '비용 ID']] },
   { table: 'marketing_spend_daily', sheet: '광고비', order: ['spend_date', 'id'], columns: [['spend_date', '집행일'], ['platform', '매체'], ['account_name', '계정'], ['campaign', '캠페인'], ['spend', '금액'], ['impressions', '노출'], ['clicks', '클릭'], ['note', '메모'], ['id', '광고비 ID']] },
   { table: 'trainer_payroll', sheet: '급여', order: ['payroll_month', 'id'], columns: [['payroll_month', '급여 월'], ['teacher_name', '선생님'], ['base_amount', '기본급'], ['lesson_amount', '수업급'], ['allowance_amount', '수당'], ['bonus_amount', '상여'], ['income_tax', '소득세'], ['local_tax', '지방소득세'], ['insurance_amount', '보험 공제'], ['other_deduction', '기타 공제'], ['paid_on', '지급일'], ['calculation_note', '산정 근거'], ['memo', '메모'], ['id', '급여 ID']] },
+  { table: 'vendors', sheet: '업체', order: ['name', 'id'], columns: [['name', '업체 이름'], ['category', '분류'], ['active', '거래 중'], ['contact_name', '담당자'], ['phone', '연락처'], ['email', '이메일'], ['address', '주소'], ['business_number', '사업자등록번호'], ['bank_name', '은행'], ['account_number', '계좌번호'], ['account_holder', '예금주'], ['memo', '메모'], ['id', '업체 ID']] },
   { table: 'coaching_consultations', sheet: '학생 상담', order: ['consultation_date', 'id'], columns: [['consultation_date', '상담일'], ['consultation_time', '시간'], ['student', '학생'], ['teacher', '담당'], ['status', '상태'], ['note', '내용'], ['next_action', '후속 조치'], ['follow_up_date', '다음 상담일'], ['follow_up_time', '다음 상담 시간'], ['student_id', '학생 ID'], ['id', '상담 ID']] },
   { table: 'inquiries', sheet: '상담 문의', order: ['created_at', 'id'], columns: [['created_at', '접수일시'], ['name', '이름'], ['contact', '연락처'], ['message', '문의 내용'], ['status', '접수 상태'], ['admin_memo', '메모'], ['source', '유입'], ['medium', '매체'], ['campaign', '캠페인'], ['id', '문의 ID']] },
   { table: 'inquiry_workflow', sheet: '문의 진행', order: ['updated_at', 'inquiry_id'], columns: [['inquiry_id', '문의 ID'], ['stage', '단계'], ['assignee', '담당'], ['next_contact_on', '다음 연락일'], ['appointment_on', '상담 예약일'], ['note', '메모'], ['updated_at', '변경일시']] },
@@ -31,7 +32,7 @@ const tables: Table[] = [
 const labels: Record<string, Record<string, string>> = {
   lesson_plan: { one_lead: '1:1 대표', one_team: '1:1 소속', pair_once: '2:1 주 1회', pair_twice: '2:1 주 2회' },
   attendance: { present: '출석', late: '지각', absent: '결석', canceled: '취소', closure: '휴강' },
-  category: { trainer: '트레이너 인건비', rent: '공간·임차료', marketing: '광고·마케팅', utilities: '관리·공과금', supplies: '소모품', other: '기타' },
+  category: { trainer: '트레이너 인건비', rent: '공간·임차료', marketing: '광고·마케팅', production: '촬영·제작', utilities: '관리·공과금', supplies: '소모품', other: '기타' },
   kind: { pair: '2:1', private: '1:1' },
 };
 const amounts = new Set(['amount', 'tuition', 'monthly_tuition', 'tuition_amount', 'spend']);
@@ -82,7 +83,7 @@ export async function loadBackupSheets(createdBy: string): Promise<{ sheets: She
       rows: [
         ['만든 시각', `${korean.format(new Date())} (한국 시간)`],
         ['만든 계정', createdBy],
-        ['주의', '학생 연락처와 급여가 들어 있습니다. 다른 사람에게 보내지 말고 안전한 곳에 보관해 주세요.'],
+        ['주의', '학생 연락처, 급여, 업체 계좌가 들어 있습니다. 다른 사람에게 보내지 말고 안전한 곳에 보관해 주세요.'],
         ['빠진 자료', '학생 사진, 로그인 정보, 상담 녹취 원문, 홈페이지 방문 기록은 들어 있지 않습니다.'],
         ...sheets.map(sheet => [`${sheet.name} 시트`, `${sheet.rows.length}건`]),
       ],
