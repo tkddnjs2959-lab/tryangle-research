@@ -37,6 +37,37 @@
 .taskList a:last-child { border-bottom:0; }
 .taskList a:hover b { color:#a7295b; }
 .dueTag { justify-self:start; padding:3px 8px; border-radius:999px; background:#f1e8ec; color:#5e5057; font-size:12px; font-weight:800; white-space:nowrap; }
+.payment { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 12px; border-bottom:1px solid #f1e8eb; }
+.payment > a { border-bottom:0; }
+.copy { min-width:82px; min-height:36px; padding:0 10px; border:1px solid #d9c7cf; border-radius:9px; background:#fff; color:#5b2840; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+.copy:hover { border-color:#b8316a; }
+.manualCopy { grid-column:1 / -1; width:100%; box-sizing:border-box; margin:0 0 10px; padding:10px; border:1px solid #d9c7cf; border-radius:9px; font:inherit; font-size:14px; }
+.footer { margin-top:10px; color:#5e5057; font-size:13px; }
+.footer summary { min-height:32px; font-weight:700; cursor:pointer; }
+.footer label { display:grid; gap:5px; max-width:520px; }
+.footer textarea { padding:10px; border:1px solid #d9c7cf; border-radius:9px; font:inherit; font-size:16px; }
+.footer pre { max-width:500px; margin:10px 0 0; padding:12px; border-radius:9px; background:#fdf8fa; color:#211b20; font:inherit; white-space:pre-wrap; overflow-wrap:anywhere; }
+.attendance { margin-top:22px; scroll-margin-top:16px; }
+.attendance h3 { margin:0 0 4px; color:#5e5057; font-size:13px; }
+.attendance > p { margin:0 0 10px; color:#71666a; font-size:13px; line-height:1.55; }
+.attendance > p a { color:#a7295b; font-weight:700; }
+.attendanceDays { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr)); align-items:start; gap:12px; }
+.attendanceDay { padding:14px; border:1px solid #ecdfe4; border-radius:12px; }
+.attendanceDay h4 { margin:0 0 6px; font-size:15px; }
+.attendanceDay h4 small { margin-left:4px; color:#71666a; font-weight:700; }
+.attendanceDay ul { margin:0; padding:0; list-style:none; }
+.attendanceDay li { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:50px; border-bottom:1px solid #f1e8eb; font-size:14px; }
+.attendanceDay li > span:first-child { min-width:0; }
+.attendanceDay li small { display:block; color:#71666a; font-size:12px; }
+.attendance > .saved,.attendance > .failed { padding:10px 12px; border-radius:9px; background:#e9f6ee; color:#1c5631; font-weight:700; }
+.attendance > .failed { background:#fff1f1; color:#9b2525; }
+.marks { display:flex; flex:none; gap:4px; }
+.marks button { min-width:46px; min-height:38px; padding:0 8px; border:1px solid #e0d2d8; border-radius:8px; background:#fff; color:#5e5057; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+.marks button[aria-pressed=true] { border-color:#23633a; background:#e9f6ee; color:#1c5631; }
+.marks button[data-mark=absent][aria-pressed=true] { border-color:#c0392f; background:#fff1f1; color:#9b2525; }
+.marks button[data-mark=skip][aria-pressed=true] { border-color:#8b7f85; background:#f1edef; color:#4a4045; }
+.saveAll { width:100%; min-height:44px; margin-top:12px; border:0; border-radius:10px; background:#211b20; color:#fff; font:inherit; font-weight:800; cursor:pointer; }
+.saveAll:disabled { opacity:.55; cursor:default; }
 @media (max-width:1100px) { .kpiGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:600px) {
   .heading { align-items:start; flex-direction:column; gap:10px; margin-bottom:14px; }
@@ -48,4 +79,7 @@
   .taskBox { margin-bottom:22px; padding:16px; }
   .taskGrid { grid-template-columns:1fr 1fr; gap:8px; }
   .task { padding:12px; }
+  .payment { gap:0 8px; }
+  .payment > a { grid-template-columns:auto minmax(0,1fr) auto; gap:8px; font-size:13px; }
+  .copy { min-width:70px; min-height:40px; padding:0 6px; font-size:12px; }
 }

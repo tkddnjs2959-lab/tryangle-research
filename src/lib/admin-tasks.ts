@@ -1,4 +1,5 @@
 import 'server-only';
+import { koreanNow } from './learning';
 import { db } from './supabase';
 import { readAll } from './read-all';
 import { addMonths, openPairDues } from './pair-dues';
@@ -6,13 +7,15 @@ import { pairAnchors } from './tuition-recurring';
 import { privateEffectiveDue, privatePaymentSchedule } from './private-payment-schedule';
 
 export type PaymentTask = { name: string; due: string; amount: number | null; href: string };
+export type AttendanceDay = { date: string; lessons: { id: string; name: string; time: string; teacher: string; isPrivate: boolean; started: boolean }[] };
 export type AdminTasks = {
   today: string;
   overdue: PaymentTask[];
   soon: PaymentTask[];
   deferrals: number;
   undecided: { count: number; month: string };
-  missingAttendance: { count: number; month: string };
+  missingAttendance: number;
+  attendance: AttendanceDay[];
   consultations: { date: string; time: string | null; name: string; href: string }[];
 };
 
@@ -24,7 +27,7 @@ export async function loadAdminTasks(today: string): Promise<AdminTasks | null> 
     db().from('coaching_students').select('id,name,lesson_plan,first_start_date,monthly_tuition').eq('status', 'active').limit(1000),
     readAll((a, b) => db().from('coaching_monthly_registrations').select('student_id,service_month,paid_date,tuition,deferral_status,deferral_requested_due_on').order('id').range(a, b)),
     readAll((a, b) => db().from('lesson_packages').select('student_id,starts_on').order('id').range(a, b)),
-    readAll((a, b) => db().from('lesson_sessions').select('id,student_id,lesson_date,start_time').order('id').range(a, b)),
+    readAll((a, b) => db().from('lesson_sessions').select('id,student_id,lesson_date,start_time,teacher_name').order('id').range(a, b)),
     readAll((a, b) => db().from('lesson_attendance').select('session_id,status,deduct').order('session_id').range(a, b)),
     db().from('private_tuition_deferrals').select('student_id,due_on,requested_due_on,status').limit(1000),
     db().from('tuition_due_overrides').select('student_id,kind,cycle_on,due_on').limit(1000),
@@ -68,7 +71,9 @@ export async function loadAdminTasks(today: string): Promise<AdminTasks | null> 
     return record?.deduct === null && (record.status === 'canceled' || (record.status === 'absent' && Boolean(planById.get(row.student_id)?.startsWith('one_'))));
   });
   const recentMonth = addMonths(month, -1);
-  const missing = sessions.data.filter(row => row.lesson_date < today && row.lesson_date.slice(0, 7) >= recentMonth && planById.has(row.student_id) && !attendanceById.has(row.id));
+  const nameById = new Map((students.data ?? []).map(row => [row.id, row.name]));
+  const now = koreanNow();
+  const missing = sessions.data.filter(row => row.lesson_date <= today && row.lesson_date.slice(0, 7) >= recentMonth && planById.has(row.student_id) && !attendanceById.has(row.id));
   const summary = (rows: { lesson_date: string }[]) => ({
     count: rows.length,
     month: rows.map(row => row.lesson_date.slice(0, 7)).sort()[0] ?? month,
@@ -89,7 +94,18 @@ export async function loadAdminTasks(today: string): Promise<AdminTasks | null> 
     soon: payments.filter(row => row.due >= today && row.due <= until),
     deferrals: registrations.data.filter(row => row.deferral_status === 'pending').length + (deferrals.data ?? []).filter(row => row.status === 'pending').length,
     undecided: summary(undecided),
-    missingAttendance: summary(missing),
+    missingAttendance: missing.filter(row => row.lesson_date < today).length,
+    attendance: [...new Set(missing.map(row => row.lesson_date))].sort().map(date => ({
+      date,
+      lessons: missing.filter(row => row.lesson_date === date).map(row => ({
+        id: row.id,
+        name: nameById.get(row.student_id) ?? '학생',
+        time: row.start_time.slice(0, 5),
+        teacher: row.teacher_name,
+        isPrivate: Boolean(planById.get(row.student_id)?.startsWith('one_')),
+        started: `${row.lesson_date} ${row.start_time}` <= now,
+      })).sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name, 'ko')),
+    })),
     consultations: upcoming,
   };
 }

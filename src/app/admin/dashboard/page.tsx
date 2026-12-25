@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
+import { lastBackupAt } from '@/lib/backup';
 import { loadAdminTasks } from '@/lib/admin-tasks';
 import { inquiryStage, registeredContacts } from '@/lib/inquiry-stage';
 import { readAll } from '@/lib/read-all';
@@ -14,13 +15,14 @@ export const dynamic='force-dynamic';
 export const metadata={title:'홈 · 매체연기 어드민',robots:{index:false,follow:false}};
 
 export default async function Page({searchParams}:{searchParams:Promise<{month?:string}>}) {
-  if (!(await currentAdminIdentity())) redirect('/admin/login');
+  const identity=await currentAdminIdentity();
+  if (!identity) redirect('/admin/login');
   const search=await searchParams;
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
   const month=/^20\d{2}-(0[1-9]|1[0-2])$/.test(search.month??'')?search.month!:today.slice(0,7);
   const previousMonth=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-2,1)).toISOString().slice(0,7);
   const nextMonthStart=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
-  const [tasks,registrationsResult,packagesResult,studentsResult,sessionsResult,inquiriesResult,workflowResult,firstDatesResult]=await Promise.all([
+  const [tasks,registrationsResult,packagesResult,studentsResult,sessionsResult,inquiriesResult,workflowResult,firstDatesResult,lastBackup]=await Promise.all([
     loadAdminTasks(today),
     readAll((a,b)=>db().from('coaching_monthly_registrations').select('student_id,service_month,paid_date,tuition,lesson_plan').order('id').range(a,b)),
     readAll((a,b)=>db().from('lesson_packages').select('student_id,paid_on,amount').order('id').range(a,b)),
@@ -29,6 +31,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
     db().from('inquiries').select('id,contact').limit(1000),
     db().from('inquiry_workflow').select('inquiry_id,stage,next_contact_on').limit(1000),
     db().from('coaching_first_lesson_dates').select('student_id,first_lesson_date').limit(1000),
+    identity.role==='owner'?lastBackupAt():undefined,
   ]);
   if ([registrationsResult,packagesResult,studentsResult,sessionsResult,inquiriesResult,workflowResult,firstDatesResult].some(result=>result.error)) throw new Error('운영 현황을 불러오지 못했습니다.');
   const registrations=registrationsResult.data,packages=packagesResult.data,allStudents=studentsResult.data??[],monthSessions=sessionsResult.data;
@@ -58,7 +61,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
   return <main className={styles.page}>
     <header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>홈</h1></div></header>
     <AdminTabs active="dashboard"/>
-    <TaskBox tasks={tasks}/>
+    <TaskBox tasks={tasks} canEdit={['owner','admin'].includes(identity.role)} backupDue={lastBackup===null||(lastBackup!==undefined&&Date.now()-Date.parse(lastBackup)>30*86400000)}/>
     <div className={dashboard.heading}><h2>{monthLabel} 현황</h2><form className={dashboard.monthForm}><label htmlFor="dashboard-month">조회 월</label><div><input id="dashboard-month" type="month" name="month" defaultValue={month}/><button type="submit">조회</button></div></form></div>
     <div className={dashboard.kpiGrid}>
       <section className={`${dashboard.kpiCard} ${dashboard.primary}`}><span className={dashboard.kpiLabel}>실제 입금</span><strong className={dashboard.kpiValue}>{won(received)}</strong><span className={dashboard.kpiMeta}>1:1 {won(receivedPrivate)} · 2:1 {won(receivedPair)}<br/>전월 대비 {delta>0?'+':''}{won(delta)}</span><Link href={`/admin/revenue?month=${month}`}>손익 보고 보기</Link></section>

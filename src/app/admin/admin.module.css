@@ -996,3 +996,27 @@ body:has(.page), body:has(.loginPage) { background:#f8f5f4; }
   .monthCosts tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
   .monthCosts td::before { content:attr(data-month); display:block; color:#70646b; font-size:11px; }
 }
+
+/* 지난달 비용 불러오기 */
+.copyExpenses { margin:18px 0; padding:14px 16px; border:1px solid #eadde5; border-radius:12px; background:#fdf8fa; }
+.copyExpenses summary { min-height:28px; font-weight:800; cursor:pointer; }
+.copyExpenses p { margin:10px 0; color:#5e5057; font-size:13px; }
+.copyExpenses ul { margin:0; padding:0; list-style:none; }
+.copyExpenses li { display:grid; grid-template-columns:minmax(0,1fr) 150px; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid #f1e8eb; }
+.copyExpenses li label { display:flex; align-items:center; gap:10px; min-width:0; min-height:40px; cursor:pointer; }
+.copyExpenses li label > input { flex:none; width:20px; height:20px; }
+.copyExpenses li b { overflow-wrap:anywhere; }
+.copyExpenses li small { display:block; color:#70646b; }
+.page .copyExpenses li > input { width:100%; min-width:0; box-sizing:border-box; text-align:right; }
+.copyExpenses button { justify-self:start; margin-top:4px; }
+@media (max-width:700px) { .copyExpenses li { grid-template-columns:minmax(0,1fr) 118px; } }
+
+/* 기본급 계산 */
+.payPicker { display:grid; gap:12px; margin:0 0 14px; padding:14px 16px; border:1px solid #eadde5; border-radius:12px; background:#fdf8fa; }
+.payPicker > div { display:grid; gap:6px; }
+.payPicker > div > span { color:#5e5057; font-size:13px; font-weight:700; }
+.payPicker > div > div { display:flex; flex-wrap:wrap; gap:6px; }
+.payPicker button { min-height:40px; padding:0 14px; border:1px solid #d9c7cf; border-radius:9px; background:#fff; color:#4a4045; font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+.payPicker button[aria-pressed=true] { border-color:#b8316a; background:#b8316a; color:#fff; }
+.page .payPicker input { max-width:220px; }
+.payPicker p { margin:0; font-size:13px; }

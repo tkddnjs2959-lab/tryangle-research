@@ -1,21 +1,26 @@
 import ActionForm from '@/app/learning/ActionForm';
 import { db } from '@/lib/supabase';
-import { saveOperatingExpense, removeOperatingExpense } from './expense-actions';
+import { copyOperatingExpenses, saveOperatingExpense, removeOperatingExpense } from './expense-actions';
 import styles from '../../admin.module.css';
 const categories:Record<string,string>={trainer:'트레이너 인건비',rent:'공간·임차료',marketing:'광고·마케팅',utilities:'관리·공과금',supplies:'소모품',other:'기타'};
 type Expense={id:string;expense_date:string;category:string;description:string;amount:number};
 type Marketing={spend_date:string;platform:string;spend:number};
 export default async function CostLedger({month,expenses,marketing,revenue,payroll}:{month:string;expenses:Expense[];marketing:Marketing[];revenue:number;payroll:number|null}) {
   const year=month.slice(0,4);
-  const [annual,ads]=await Promise.all([
+  const previousMonth=new Date(Date.UTC(Number(year),Number(month.slice(5))-2,1)).toISOString().slice(0,7);
+  const [annual,ads,previous]=await Promise.all([
     db().from('operating_expenses').select('expense_date,category,amount').gte('expense_date',year+'-01-01').lt('expense_date',String(Number(year)+1)+'-01-01').limit(10000),
     db().from('marketing_spend_daily').select('spend_date,spend').gte('spend_date',year+'-01-01').lt('spend_date',String(Number(year)+1)+'-01-01').limit(10000),
+    db().from('operating_expenses').select('id,expense_date,category,description,amount').gte('expense_date',previousMonth+'-01').lt('expense_date',month+'-01').order('expense_date').order('id').limit(1000),
   ]);
-  if (annual.error || ads.error) throw new Error('연간 비용을 조회하지 못했습니다.');
+  if (annual.error || ads.error || previous.error) throw new Error('연간 비용을 조회하지 못했습니다.');
   const monthly=Array.from({length:12},(_,i)=>{
     const key=year+'-'+String(i+1).padStart(2,'0');
     return {month:key,operating:(annual.data??[]).filter(x=>x.expense_date.startsWith(key)).reduce((v,x)=>v+Number(x.amount),0),ads:(ads.data??[]).filter(x=>x.spend_date.startsWith(key)).reduce((v,x)=>v+Number(x.spend),0)};
   });
+  // 같은 분류·내용이 이번 달에 있으면 이미 입력한 것으로 본다. 같은 항목이 여러 번이면 횟수만큼만 뺀다.
+  const entered=expenses.map(x=>x.category+'|'+x.description);
+  const copyable=(previous.data??[]).filter(x=>{const at=entered.indexOf(x.category+'|'+x.description);if(at<0)return true;entered.splice(at,1);return false;});
   const newTotal=expenses.reduce((v,x)=>v+Number(x.amount),0);
   const oldAds=marketing.reduce((v,x)=>v+Number(x.spend),0);
   const trainerCost=expenses.filter(x=>x.category==='trainer').reduce((v,x)=>v+Number(x.amount),0);
@@ -28,6 +33,12 @@ export default async function CostLedger({month,expenses,marketing,revenue,payro
     <p>비용이 발생한 날짜를 기준으로 입력합니다. 결제일과 현금 지급일은 이 표에 혼합하지 않습니다. 기존 광고 집행 기록은 별도 합산되므로 같은 금액을 다시 입력하지 마세요.</p>
     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{byCategory.map(x=><span key={x.key} style={{padding:'6px 9px',background:'#fff0f7',borderRadius:7}}>{x.label} {Math.round(x.total).toLocaleString('ko-KR')}원</span>)}</div>
     <h3>{year}년 월별 운영비·광고 (급여 제외)</h3><div style={{overflowX:'auto'}}><table className={`${styles.table} ${styles.monthCosts}`}><thead><tr>{monthly.map(x=><th key={x.month}>{Number(x.month.slice(5))}월</th>)}</tr></thead><tbody><tr>{monthly.map(x=><td key={x.month} data-month={`${Number(x.month.slice(5))}월`} style={{background:x.month===month?'#fff0f7':undefined}}>{Math.round(x.operating+x.ads).toLocaleString('ko-KR')}원</td>)}</tr></tbody></table></div>
+    {copyable.length>0&&<details className={styles.copyExpenses} open={!expenses.length}><summary>{Number(previousMonth.slice(5))}월 비용 불러오기 · {copyable.length}건</summary>
+      <p>매달 나가는 비용만 선택하고 금액을 확인해 주세요. 임차료와 관리·공과금은 미리 선택해 두었습니다. 날짜는 {Number(month.slice(5))}월의 같은 날로 들어갑니다.</p>
+      <ActionForm action={copyOperatingExpenses}><input type="hidden" name="month" value={month}/>
+        <ul>{copyable.map(x=><li key={x.id}><label><input type="checkbox" name="source" value={x.id} defaultChecked={['rent','utilities'].includes(x.category)}/><span><b>{x.description}</b><small>{categories[x.category]??x.category} · {Number(x.expense_date.slice(5,7))}/{Number(x.expense_date.slice(8))}</small></span></label><input className={styles.input} name={'amount-'+x.id} type="number" min="0" max="1000000000" step="1" defaultValue={Number(x.amount)} aria-label={`${x.description} 금액`}/></li>)}</ul>
+        <button className={styles.btn}>선택한 비용을 {Number(month.slice(5))}월에 추가</button>
+      </ActionForm></details>}
     <h3>비용 입력</h3><ActionForm resetOnSuccess action={saveOperatingExpense} className={styles.formGrid}>
       <label>발생일<input className={styles.input} type="date" name="date" defaultValue={month+'-01'} required/></label>
       <label>분류<select className={styles.input} name="category">{Object.entries(categories).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
