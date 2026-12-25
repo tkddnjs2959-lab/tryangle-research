@@ -1,9 +1,5 @@
 div.phoneOnly { display:none; }
 
-/* 시간대 색: 오전 노랑, 오후 민트, 저녁 보라 */
-:is(.row,.item)[data-part=morning] { --part:#fff0c4; --part-soft:#fffaeb; --part-ink:#735000; }
-:is(.row,.item)[data-part=afternoon] { --part:#d6f1e8; --part-soft:#f2fbf8; --part-ink:#17594a; }
-:is(.row,.item)[data-part=evening] { --part:#e6defb; --part-soft:#f8f5ff; --part-ink:#4b3a8c; }
 
 .alerts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:10px; margin-bottom:18px; }
 .alerts > * { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 10px; align-items:center; padding:14px 16px; border:1px solid transparent; border-radius:18px; background:#f8f3f5; color:#211b20; font:inherit; text-align:left; text-decoration:none; cursor:pointer; }
@@ -41,15 +37,15 @@ div.phoneOnly { display:none; }
 .head[data-off]:hover { color:#b8316a; }
 .head[data-today] { background:#ffe3ef; color:#8d1f4d; }
 .head[data-today] small { color:#8a4a68; }
-.hour { padding:9px 0 0 10px; border-top:1px solid #fff; background:var(--part); color:var(--part-ink); font-size:12.5px; font-weight:800; }
+.hour { padding:9px 0 0 10px; border-top:1px solid #f3edf0; color:#62545c; font-size:12.5px; font-weight:800; }
 .hour small { display:block; font-size:11px; font-weight:700; }
-.cell { position:relative; display:flex; gap:3px; min-width:0; min-height:62px; padding:4px; border-top:1px solid #f3edf0; background:var(--part-soft); transition:background .15s; }
+.cell { position:relative; display:flex; gap:3px; min-width:0; min-height:62px; padding:4px; border-top:1px solid #f3edf0; transition:background .15s; }
 .cell[data-today] { box-shadow:inset 2px 0 #f8cfe0,inset -2px 0 #f8cfe0; }
 .cell[data-locked] { background:#f3f1f3; }
 .cell[data-off] { border-top-color:#faf7f8; background:#faf7f8; }
 .cell[data-over] { background:#f9d3e8; }
 .add { flex:1; border:0; border-radius:14px; background:none; color:#c9bcc3; font:inherit; font-size:17px; cursor:pointer; }
-.add:hover, .add:focus-visible { background:#fff; color:#b8316a; box-shadow:0 2px 10px #5b334b1f; }
+.add:hover, .add:focus-visible { background:#fdf3f7; color:#b8316a; box-shadow:0 2px 10px #5b334b1f; }
 
 .card { flex:1; min-width:0; border-radius:14px; background:#ffd6e6; color:#3a1326; transition:box-shadow .18s,transform .18s,opacity .18s; }
 .card[data-teacher='1'] { background:#d3e3ff; color:#14264d; }
@@ -196,8 +192,8 @@ div.phoneOnly { display:none; }
   .chips i { position:absolute; top:5px; right:5px; width:8px; height:8px; border-radius:8px; background:#f59e0b; }
   .main h2 { display:flex; justify-content:space-between; margin:16px 0 10px; font-size:17px; }
   .main h2 small { color:#70646b; font-size:14px; font-weight:400; }
-  .item { display:grid; grid-template-columns:54px minmax(0,1fr); gap:8px; margin-bottom:10px; }
-  .item time { align-self:start; padding:10px 0; border-radius:12px; background:var(--part); color:var(--part-ink); font-size:13px; font-weight:800; text-align:center; }
+  .item { display:grid; grid-template-columns:44px minmax(0,1fr); gap:6px; margin-bottom:10px; }
+  .item time { align-self:start; padding:12px 0; color:#5e5057; font-size:13px; font-weight:800; }
   .item .card { border-radius:18px; }
   .item .cardMain { height:auto; padding:12px 15px; }
   .item .cardMain strong { font-size:16px; }
@@ -211,10 +207,10 @@ div.phoneOnly { display:none; }
   .nowMark span { color:#70646b; }
 
   .miniGrid { display:grid; gap:4px; }
-  .miniGrid time { padding-top:6px; border-radius:10px; background:var(--part); color:var(--part-ink); font-size:12px; font-weight:800; text-align:center; }
+  .miniGrid time { padding-top:6px; color:#62545c; font-size:12px; font-weight:800; text-align:center; }
   .miniHead { min-height:36px; border:0; border-radius:12px; background:none; color:#211b20; font:inherit; font-size:13px; font-weight:800; }
   .miniHead[data-today] { background:#ffe3ef; color:#8d1f4d; }
-  .miniCell { display:grid; gap:3px; min-width:0; min-height:46px; border-radius:10px; background:var(--part-soft); box-shadow:inset 0 0 0 1px #f3edf0; }
+  .miniCell { display:grid; gap:3px; min-width:0; min-height:46px; border-radius:10px; box-shadow:inset 0 0 0 1px #f0e8ec; }
   .miniCell .spot { min-height:44px; font-size:11.5px; }
   .miniCell .add { font-size:15px; }
   .legend { display:flex; flex-wrap:wrap; gap:14px; margin:12px 0 0; color:#5e5057; font-size:12px; }
