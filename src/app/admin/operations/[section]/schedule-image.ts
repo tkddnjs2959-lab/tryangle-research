@@ -35,7 +35,7 @@ export function downloadWeekImage(title: string, days: string[], hourLabels: str
       const items = lessons.filter(lesson => lesson.date === day && lesson.start === hour);
       items.forEach((lesson, itemIndex) => {
         const cardY = y + 5 + itemIndex * 72;
-        context.fillStyle = lesson.teacher === '김유리 T' ? '#eff6ff' : '#fff1f7';
+        context.fillStyle = lesson.teacher === '김유리 T' ? '#d3e3ff' : '#ffd6e6';
         context.fillRect(x + 5, cardY, column - 10, 68);
         context.strokeStyle = lesson.teacher === '김유리 T' ? '#bfdbfe' : '#f9cddd';
         context.strokeRect(x + 5, cardY, column - 10, 68);
