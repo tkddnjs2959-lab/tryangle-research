@@ -168,10 +168,9 @@ export default function ScheduleBoard({ month, initialDate, initialNow, sessions
         : !move && !items.length && !isLocked(day) && <button type="button" className={board.add} aria-label={`${shortDay(day)} ${hour}에 수업 배정`} onClick={() => openAssign(day, hour)}>+</button>}
     </>;
   };
-  // 시간대마다 배경색을 달리한다. 이름은 그 시간대의 첫 줄에만 적는다.
-  const partName = { morning: '오전', afternoon: '오후', evening: '저녁' };
-  const partOf = (hour: string) => hour < '12:00' ? 'morning' : hour < '18:00' ? 'afternoon' : 'evening';
-  const partLabel = (hour: string) => { const before = hours[hours.indexOf(hour) - 1]; return !before || partOf(before) !== partOf(hour) ? partName[partOf(hour)] : ''; };
+  // 오전·오후·저녁은 그 시간대의 첫 줄에만 적는다.
+  const partOf = (hour: string) => hour < '12:00' ? '오전' : hour < '18:00' ? '오후' : '저녁';
+  const partLabel = (hour: string) => { const before = hours[hours.indexOf(hour) - 1]; return before && partOf(before) === partOf(hour) ? '' : partOf(hour); };
   const nowTime = now.slice(11, 16);
   const nowRow = hours.filter(hour => hour <= nowTime).at(-1);
 
@@ -180,7 +179,7 @@ export default function ScheduleBoard({ month, initialDate, initialNow, sessions
     {week.map(day => wide(day)
       ? <div key={day} className={board.head} data-today={day === today || undefined}>{dayName(day)} <b>{Number(day.slice(5, 7))}/{Number(day.slice(8))}</b>{day === today && <span>오늘</span>}<small>{isLocked(day) ? '마감' : `${inWeek.filter(lesson => lesson.date === day).length}타임`}</small></div>
       : <button key={day} type="button" className={board.head} data-off data-today={day === today || undefined} title="눌러서 펼치기" aria-label={`${shortDay(day)} 수업 없는 날, 펼치기`} onClick={() => setOpenDays(previous => [...previous, weekday(day)])}>{dayName(day)}</button>)}
-    {hours.map(hour => <div key={hour} className={board.row} data-part={partOf(hour)}>
+    {hours.map(hour => <div key={hour} className={board.row}>
       <div className={board.hour}>{hour}{partLabel(hour) && <small>{partLabel(hour)}</small>}</div>
       {week.map(day => wide(day) ? <div key={day} className={board.cell} data-today={day === today || undefined} data-locked={isLocked(day) || undefined} data-over={dropCell === day + hour || undefined}
         onDragOver={event => { if (!move) return; event.preventDefault(); event.dataTransfer.dropEffect = 'move'; if (dropCell !== day + hour) setDropCell(day + hour); }} onDrop={event => { event.preventDefault(); drop(day, hour); }}>
@@ -193,7 +192,7 @@ export default function ScheduleBoard({ month, initialDate, initialNow, sessions
   const miniDays = week.filter(wide);
   const miniWeek = <div className={board.miniGrid} style={{ gridTemplateColumns: `24px repeat(${miniDays.length},minmax(0,1fr))` }}>
     <span/>{miniDays.map(day => <button key={day} type="button" className={board.miniHead} data-today={day === today || undefined} onClick={() => { setDate(day); setMove(null); setView('day'); }}>{dayName(day)} {Number(day.slice(8))}</button>)}
-    {hours.map(hour => <div key={hour} className={board.row} data-part={partOf(hour)}><time>{hour.endsWith(':00') ? Number(hour.slice(0, 2)) : hour}</time>{miniDays.map(day => <div key={day} className={board.miniCell}>{cell(day, hour, true)}</div>)}</div>)}
+    {hours.map(hour => <div key={hour} className={board.row}><time>{hour.endsWith(':00') ? Number(hour.slice(0, 2)) : hour}</time>{miniDays.map(day => <div key={day} className={board.miniCell}>{cell(day, hour, true)}</div>)}</div>)}
   </div>;
 
   const dayLessons = inWeek.filter(lesson => lesson.date === date && shown(lesson));
@@ -204,7 +203,7 @@ export default function ScheduleBoard({ month, initialDate, initialNow, sessions
     <h2>{Number(date.slice(5, 7))}월 {Number(date.slice(8))}일 ({dayName(date)}) <small>{isLocked(date) ? '마감' : `${dayLessons.length}타임`}</small></h2>
     {dayLessons.map(lesson => <div key={lesson.key}>
       {lesson === nextLesson && nowMark}
-      <div className={board.item} data-part={partOf(lesson.start)}><time>{lesson.start}</time>{card(lesson, lesson.missing.length ? <div className={board.quick}><button type="button" data-primary disabled={pending} onClick={() => markAll(lesson)}>{lesson.items.length > 1 ? '모두 출석' : '출석'}</button><button type="button" onClick={() => openLesson(lesson)}>따로 입력</button></div>
+      <div className={board.item}><time>{lesson.start}</time>{card(lesson, lesson.missing.length ? <div className={board.quick}><button type="button" data-primary disabled={pending} onClick={() => markAll(lesson)}>{lesson.items.length > 1 ? '모두 출석' : '출석'}</button><button type="button" onClick={() => openLesson(lesson)}>따로 입력</button></div>
         : lesson.vacancy && lesson.date >= today && !isLocked(lesson.date) ? <div className={board.quick}><button type="button" onClick={() => openAssign(lesson.date, lesson.start, lesson)}>빈자리에 학생 넣기</button></div> : undefined)}</div>
     </div>)}
     {date === today && dayLessons.length > 0 && !nextLesson && nowMark}
