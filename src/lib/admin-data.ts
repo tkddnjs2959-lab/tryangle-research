@@ -970,9 +970,10 @@ export async function createCoachingStudent(input: {
     weekly_schedule_effective_on: input.weeklyScheduleEffectiveOn ?? new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()),
     monthly_tuition: input.monthlyTuition ?? null,
     status: input.status ?? 'active',
-    lesson_plan: input.lessonPlan ?? null,
-    homeroom_teacher: input.homeroomTeacher ?? null,
-    assistant_teacher: input.assistantTeacher ?? null,
+    // 화면에서 고르지 않은 값은 빈 문자열로 온다. DB는 빈 문자열을 거부하므로 null로 저장한다.
+    lesson_plan: input.lessonPlan || null,
+    homeroom_teacher: input.homeroomTeacher || null,
+    assistant_teacher: input.assistantTeacher || null,
     first_start_date: input.firstStartDate ?? null,
     photo_path: input.photoPath ?? null,
   });
