@@ -20,5 +20,5 @@ export const savePayroll = friendly(async (form: FormData) => {
  if(t.error||!t.data)throw new Error('선생님을 확인해 주세요.');
  const r=await db().from('trainer_payroll').upsert({trainer_id:trainer,payroll_month:month+'-01',teacher_name:t.data.display_name,...values,calculation_note:calculation,memo,paid_on:paid||null,updated_by:me.accountId,updated_at:new Date().toISOString()},{onConflict:'trainer_id,payroll_month'});
  if(r.error)throw new Error('급여를 저장하지 못했습니다.');
- revalidatePath('/admin/payroll');
+ revalidatePath('/admin/payroll');revalidatePath('/admin/revenue');revalidatePath('/admin/operations/costs');
 });

@@ -19,5 +19,7 @@ export async function requireLesson(id:string) {
  return {me,lesson:r.data};
 }
 export const koreanToday=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+/** 한국 시간 'YYYY-MM-DD HH:MM:SS'. 수업 날짜·시각과 문자열로 비교한다. */
+export const koreanNow=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',dateStyle:'short',timeStyle:'medium'}).format(new Date());
 export function validDate(value:string){return /^20\d{2}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;}
 export const uuid=(s:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);

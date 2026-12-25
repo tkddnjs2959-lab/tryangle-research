@@ -32,6 +32,7 @@ export type AuditAction =
   | 'kakao_unlink'
   | 'kakao_test_message'
   | 'inquiry_export'
+  | 'data_export'
   | 'conversion_consultation_complete'
   | 'conversion_payment_complete'
   | 'consultation_transcript_view'
