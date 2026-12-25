@@ -45,14 +45,19 @@ export default function AdminTabs({ active: tab }: { active: ActiveTab }) {
   const active = tab === 'closing' ? 'revenue' : tab === 'class' ? 'coaching' : tab;
   const pathname = usePathname();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
-  useEffect(() => setPendingHref(null), [pathname]);
+  const [more, setMore] = useState(false);
+  useEffect(() => { setPendingHref(null); setMore(false); }, [pathname]);
   const current = groups.find(group => group.items.some(item => item.id === active)) ?? groups[0];
   const navLink = (href: string) => ({
     'aria-busy': pendingHref === href || undefined,
     onClick: () => { if (pathname !== href) setPendingHref(href); },
   });
 
-  return <div className={styles.adminNav}>
+  // 폰에서는 자주 쓰는 메뉴를 화면 아래에 두고 나머지는 더보기로 모은다.
+  const direct = groups.filter(group => !['finance', 'settings'].includes(group.id));
+  const rest = groups.filter(group => ['finance', 'settings'].includes(group.id));
+
+  return <><div className={`${styles.adminNav} ${current.items.length > 1 ? '' : styles.adminNavSolo}`}>
     <div className={styles.adminNavTop}>
       <nav className={styles.adminNavPrimary} aria-label="관리자 상위 메뉴">
         {groups.map(group => <Link key={group.id} href={group.items[0].href}
@@ -68,5 +73,14 @@ export default function AdminTabs({ active: tab }: { active: ActiveTab }) {
         className={`${styles.adminNavItem} ${item.id === active ? styles.adminNavItemOn : ''} ${pendingHref === item.href ? styles.tabPending : ''}`}
         {...navLink(item.href)}>{item.label}</Link>)}
     </nav>}
-  </div>;
+  </div>
+  {more && <button type="button" className={styles.bottomBackdrop} aria-label="메뉴 닫기" onClick={() => setMore(false)}/>}
+  <nav className={styles.bottomNav} aria-label="폰 메뉴" onKeyDown={event => { if (event.key === 'Escape') setMore(false); }}>
+    {more && <div id="more-menu" className={styles.bottomMore}>
+      {rest.map(group => <div key={group.id}><strong>{group.label}</strong>{group.items.map(item => <Link key={item.id} href={item.href} aria-current={item.id === active ? 'page' : undefined} {...navLink(item.href)}>{item.label}</Link>)}</div>)}
+      <form action={logout}><button type="submit">로그아웃</button></form>
+    </div>}
+    {direct.map(group => <Link key={group.id} href={group.items[0].href} aria-current={group.id === current.id ? 'location' : undefined} className={pendingHref === group.items[0].href ? styles.tabPending : undefined} {...navLink(group.items[0].href)}>{group.label}</Link>)}
+    <button type="button" aria-expanded={more} aria-controls="more-menu" aria-current={rest.some(group => group.id === current.id) ? 'location' : undefined} onClick={() => setMore(previous => !previous)}>더보기</button>
+  </nav></>;
 }
