@@ -53,11 +53,11 @@
 .table .content p { margin:8px; white-space:pre-wrap; }
 .table .content > div + div { margin-top:8px; }
 .table .none { background:#fcfafb; color:#a3969d; font-size:13px; }
-.cell { display:block; width:100%; min-height:84px; box-sizing:border-box; padding:11px 13px; border:1px solid transparent; border-radius:11px; background:#faf6f8; color:#211b20; font:inherit; font-size:15px; line-height:1.55; text-align:left; resize:vertical; field-sizing:content; }
+.cell { display:block; width:100%; min-height:84px; box-sizing:border-box; padding:11px 13px; border:1px solid #ecdfe5; border-radius:11px; background:#fff; color:#211b20; font:inherit; font-size:15px; line-height:1.55; text-align:left; resize:vertical; field-sizing:content; }
 .cell::placeholder { color:#a3969d; }
-.cell:hover { background:#f8f0f4; }
-.cell:focus { border-color:#b8316a; background:#fff; outline:3px solid #f7d9e5; }
-.changed { background:#fdeef4; box-shadow:inset 3px 0 #b8316a; }
+.cell:hover { border-color:#d9b3c4; }
+.cell:focus { border-color:#b8316a; outline:3px solid #f7d9e5; }
+.changed { border-color:#d9789f; }
 .bar { position:sticky; bottom:0; margin-top:14px; padding:10px 0; background:#fff; }
 .save { display:flex; gap:10px; }
 .save .button { flex:1; min-height:48px; font-size:15px; }
