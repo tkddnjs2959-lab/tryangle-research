@@ -12,6 +12,8 @@ import WeeklyScheduleField from './WeeklyScheduleField';
 import { manageStudentAccount } from './student-account-actions';
 import { suggestStudentLoginId } from '@/lib/student-login-id';
 import type { CoachingStudentRow } from '@/lib/admin-data';
+import type { StudentProfit } from '@/lib/student-profit';
+import StudentProfitSummary from './StudentProfitSummary';
 import styles from '../admin.module.css';
 
 const plans = { one_lead: '1:1 대표', one_team: '1:1 소속', pair_once: '2:1 주 1회', pair_twice: '2:1 주 2회' };
@@ -20,7 +22,7 @@ const fieldStyle = { display:'grid', gap:5, fontSize:12, fontWeight:700, color:'
 
 type Consultation = { id: string; consultation_date: string; consultation_time: string | null; status: string; teacher: string | null; note: string | null; follow_up_date: string | null; follow_up_time: string | null; next_action: string | null };
 type Account={login_id:string;active:boolean;must_change_password:boolean;locked_at:string|null;issued_at:string;last_login_at:string|null};
-export default function StudentDetails({ student, account, consultations = [], photoUrl = null }: { student: CoachingStudentRow; account:Account|null; consultations?: Consultation[]; photoUrl?: string | null }) {
+export default function StudentDetails({ student, profit = null, account, consultations = [], photoUrl = null }: { student: CoachingStudentRow; profit?: StudentProfit | null; account:Account|null; consultations?: Consultation[]; photoUrl?: string | null }) {
   const [open, setOpen] = useState(false);
   const [section, setSection] = useState<'profile' | 'attendance'>('profile');
   const [error, setError] = useState('');
@@ -40,6 +42,7 @@ export default function StudentDetails({ student, account, consultations = [], p
         </div>
         <nav aria-label="학생 상세 구분" style={{display:'flex',gap:8,marginBottom:18}}><button type="button" className={section==='profile'?styles.btn:styles.ghost} onClick={()=>setSection('profile')}>개인정보</button><button type="button" className={section==='attendance'?styles.btn:styles.ghost} onClick={()=>setSection('attendance')}>출결·결제</button></nav>
         {section==='profile' && <>
+        {profit && <StudentProfitSummary profit={profit} />}
         {photoUrl && <img src={photoUrl} alt={`${student.name} 학생 사진`} style={{display:'block',width:'min(100%,420px)',maxHeight:520,objectFit:'contain',margin:'0 auto 20px',borderRadius:12}} />}
         <StudentPhotoManager studentId={student.id} photoUrl={photoUrl} hasPhoto={Boolean(student.photoPath)} />
         <form action={async form => { try { unwrap(await saveStudentPreferences(form)); setError(''); setOpen(false); } catch (err) { setError(readableError(err)); } }} style={{ display:'grid', gap:14 }}>
