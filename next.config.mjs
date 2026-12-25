@@ -20,6 +20,7 @@ const nextConfig = {
     ];
     return [
       { source: '/admin/:path*', headers: adminSecurity },
+      { source: '/lessons/:path*', headers: adminSecurity },
       { source: '/:path*', headers: [
         { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
         { key: 'X-Content-Type-Options', value: 'nosniff' },

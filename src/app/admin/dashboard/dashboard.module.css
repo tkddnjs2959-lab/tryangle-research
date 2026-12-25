@@ -58,6 +58,7 @@
 .attendanceDay ul { margin:0; padding:0; list-style:none; }
 .attendanceDay li { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:50px; border-bottom:1px solid #f1e8eb; font-size:14px; }
 .attendanceDay li > span:first-child { min-width:0; }
+.attendanceDay li b a { display:inline-block; padding:6px 0; color:#211b20; text-decoration:underline; text-decoration-color:#d9a9bb; text-underline-offset:4px; }
 .attendanceDay li small { display:block; color:#71666a; font-size:12px; }
 .attendance > .saved,.attendance > .failed { padding:10px 12px; border-radius:9px; background:#e9f6ee; color:#1c5631; font-weight:700; }
 .attendance > .failed { background:#fff1f1; color:#9b2525; }

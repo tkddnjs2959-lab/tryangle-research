@@ -6,6 +6,8 @@ import { db } from '@/lib/supabase';
 import { ensureRecurringSchedule } from '@/lib/recurring-schedule';
 import { trainerLogout, trainerRecordTuition, trainerChangePassword, trainerSaveConsultation, trainerRequestMonthlyDeferral } from './actions';
 import styles from '../admin/admin.module.css';
+import TodayLessons from '@/app/lessons/TodayLessons';
+import { loadLessonSummary } from '@/lib/lesson-log';
 import TrainerSchedule from './TrainerSchedule';
 import TrainerStudentPhotoManager from './TrainerStudentPhotoManager';
 import TrainerCurriculum from './TrainerCurriculum';
@@ -80,6 +82,7 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
     <nav className={styles.tabs}><Link className={styles.tab} href="/notices">공지사항</Link><Link className={`${styles.tab} ${tab==='schedule'?styles.tabOn:''}`} href={`/trainer?tab=schedule&month=${month}`}>시간표</Link><Link className={`${styles.tab} ${tab==='curriculum'?styles.tabOn:''}`} href={`/trainer?tab=curriculum&month=${month}`}>월간 커리큘럼</Link>{[['students','내 학생'],['metrics','내 지표'],['receipts','내 수납'],['profile','개인정보 변경']].map(([key,label])=><Link className={`${styles.tab} ${tab===key?styles.tabOn:''}`} key={key} href={`/trainer?tab=${key}&month=${month}`}>{label}</Link>)}</nav>
     {(tab==='schedule'||tab==='curriculum'||tab==='metrics'||tab==='receipts')&&<form><input type="hidden" name="tab" value={tab}/><label>조회 월 <input type="month" name="month" defaultValue={month}/></label><button className={styles.btn}>조회</button></form>}
     {tab==='profile'&&<section className={styles.block}><h2>개인정보 변경</h2><p>로그인한 계정의 비밀번호를 변경합니다.</p><form action={trainerChangePassword} style={{display:'grid',gap:12,maxWidth:420}}><label>현재 비밀번호<input className={styles.input} name="currentPassword" type="password" autoComplete="current-password" required/></label><label>새 비밀번호<input className={styles.input} name="newPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label><label>새 비밀번호 확인<input className={styles.input} name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label><button className={styles.btn}>비밀번호 변경</button></form></section>}
+    {tab==='schedule'&&<TodayLessons data={await loadLessonSummary({admin:false,id:me.id,teacher:me.teacherName},today())} showTeacher={false}/>}
     {tab==='schedule'&&<TrainerSchedule month={month} sessions={sessions.map(s=>({...s,coaching_students:s.coaching_students as unknown as {name:string;lesson_plan:string|null}|null}))} ownedIds={[...ownedIds]} teacherName={me.teacherName} attendance={attendance} closedIds={(scheduleClosures?.data??[]).map(r=>r.session_id)}/>}
     {tab==='curriculum'&&<TrainerCurriculum month={month} teacherName={me.teacherName} sessions={sessions.map(s=>({...s,coaching_students:s.coaching_students as unknown as {name:string}|null}))}/>}
     {tab==='metrics'&&<TrainerMetrics month={month} today={today()} teacherName={me.teacherName}/>}
@@ -87,6 +90,7 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
       {selected&&<article style={{marginTop:16,padding:16,border:'1px solid #eadde5',borderRadius:10}}>
         <h3>{selected.name} · {selected.status==='active'?'수강생':selected.status==='waitlist'?'대기생':selected.status}</h3>
         {selected.photo_path&&photos.get(selected.photo_path)&&<img src={photos.get(selected.photo_path)??''} alt={`${selected.name} 학생 사진`} style={{display:'block',width:'min(100%,420px)',maxHeight:520,objectFit:'contain',margin:'0 auto 20px',borderRadius:12}}/>}
+        <p><Link className={styles.btn} href={`/lessons/students/${selected.id}`}>학생 카드·수업 일지</Link></p>
         <TrainerStudentPhotoManager key={selected.id} studentId={selected.id} photoUrl={selected.photo_path ? photos.get(selected.photo_path) ?? null : null}/>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12}}>{[
           ['이름',selected.name],['연락처',selected.contact],['출생년도',selected.birth_year],['성별',selected.gender==='female'?'여성':'남성'],['학생 상태',selected.status],['수강 상품',plans[selected.lesson_plan??'']],['담임 선생님',selected.homeroom_teacher],['부담임 선생님',selected.assistant_teacher],['첫 시작일',selected.first_start_date],['학교',selected.school],['대학교',selected.university],['연기 레벨',selected.level],['이번 달 배정',sessions.filter(s=>s.student_id===selected.id&&s.lesson_date.startsWith(month)).length+'타임']

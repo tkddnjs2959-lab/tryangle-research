@@ -13,9 +13,12 @@ const groups = [
   { id: 'lessons', label: '시간표', items: [
     { id: 'schedule', href: '/admin/operations/schedule', label: '수업 시간표' },
     { id: 'learning', href: '/learning', label: '커리큘럼·출결' },
+    { id: 'makeups', href: '/admin/makeups', label: '휴강·보강' },
+    { id: 'seats', href: '/admin/seats', label: '2:1 빈자리' },
   ] },
   { id: 'people', label: '학생', items: [
     { id: 'coaching', href: '/admin/coaching', label: '학생 목록' },
+    { id: 'scripts', href: '/lessons/scripts', label: '대본 보관함' },
     { id: 'consultations', href: '/admin/inquiries', label: '상담 문의' },
     { id: 'calendar', href: '/admin/calendar', label: '상담 달력' },
   ] },
@@ -35,7 +38,7 @@ const groups = [
   ] },
 ] as const;
 
-type ActiveTab = 'vendors' | 'payroll' | 'revenue' | 'dashboard' | 'receipts' | 'costs' | 'closing' | 'schedule' | 'learning' | 'coaching' | 'accounts' | 'calendar' | 'consultations' | 'notices' | 'backup' | 'class';
+type ActiveTab = 'makeups' | 'seats' | 'scripts' | 'vendors' | 'payroll' | 'revenue' | 'dashboard' | 'receipts' | 'costs' | 'closing' | 'schedule' | 'learning' | 'coaching' | 'accounts' | 'calendar' | 'consultations' | 'notices' | 'backup' | 'class';
 
 export default function AdminTabs({ active: tab }: { active: ActiveTab }) {
   // 월 마감 상세는 손익 보고에서, 기수 화면은 학생 메뉴에서 들어간다.
