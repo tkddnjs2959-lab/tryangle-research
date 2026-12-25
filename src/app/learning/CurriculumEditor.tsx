@@ -1,10 +1,9 @@
 'use client';
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import ActionForm from './ActionForm';
 import ExportPlan from './ExportPlan';
 import { savePlans } from './actions';
 import { addDays, weekdayNames, weekdayOf } from '@/lib/lesson-format';
-import styles from '../admin/admin.module.css';
 import lessons from '../lessons/lessons.module.css';
 import plan from './curriculum.module.css';
 
@@ -51,34 +50,32 @@ export default function CurriculumEditor({classId,name,month,notice,cells,source
  const editable=cells.some(cell=>cell.canEdit);
 
  return <>
-  <h3 style={{margin:'12px 0 8px'}}>{Number(month.slice(5))}월 수업 계획</h3>
-  <ExportPlan name={name} month={month} notice={notice} rows={cells.map(cell=>({...cell,content:text(cell)}))}/>
-  {notice&&<p style={{whiteSpace:'pre-wrap'}}>반 안내: {notice}</p>}
+  <div className={plan.title}><h3>{Number(month.slice(5))}월 수업 계획</h3><ExportPlan name={name} month={month} notice={notice} rows={cells.map(cell=>({...cell,content:text(cell)}))}/></div>
+  {notice&&<p className={plan.notice}><b>반 안내</b>{notice}</p>}
   {!cells.length?<p>시간표에 수업을 먼저 배정해 주세요.</p>:<>
    {editable&&<div className={plan.help}>
-    {sources.length>0&&<div className={plan.row}><label>다른 커리큘럼 불러오기<select value={source} onChange={event=>setSource(event.target.value)}>{sources.map(item=><option key={item.id} value={item.id}>{item.own?'이 학생 · ':''}{item.label}</option>)}</select></label><button type="button" className={styles.btn} onClick={()=>fill(sources.find(item=>item.id===source)?.contents??[])}>빈칸에 넣기</button></div>}
-    <details><summary>한 달 치 붙여넣기</summary><div className={plan.row}><label>수업 한 번에 한 줄씩 적어 주세요. 한 수업에 여러 줄을 쓰려면 수업 사이에 빈 줄을 넣습니다.<textarea rows={5} value={pasted} onChange={event=>setPasted(event.target.value)} placeholder={'1주차 발성과 호흡\n2주차 카메라 시선\n3주차 대본 읽기'}/></label><button type="button" className={styles.btn} disabled={!pasted.trim()} onClick={()=>{if(fill(splitPlan(pasted)))setPasted('');}}>빈칸에 차례로 넣기</button></div></details>
+    {sources.length>0&&<div className={plan.row}><label>다른 커리큘럼 불러오기<select value={source} onChange={event=>setSource(event.target.value)}>{sources.map(item=><option key={item.id} value={item.id}>{item.own?'이 학생 · ':''}{item.label}</option>)}</select></label><button type="button" className={plan.button} onClick={()=>fill(sources.find(item=>item.id===source)?.contents??[])}>빈칸에 넣기</button></div>}
+    <details><summary>한 달 치 붙여넣기</summary><div className={plan.row}><label>수업 한 번에 한 줄씩 적어 주세요. 한 수업에 여러 줄을 쓰려면 수업 사이에 빈 줄을 넣습니다.<textarea rows={5} value={pasted} onChange={event=>setPasted(event.target.value)} placeholder={'1주차 발성과 호흡\n2주차 카메라 시선\n3주차 대본 읽기'}/></label><button type="button" className={plan.button} disabled={!pasted.trim()} onClick={()=>{if(fill(splitPlan(pasted)))setPasted('');}}>빈칸에 차례로 넣기</button></div></details>
     {(nextPlans.length>0||phrases.length>0)&&<div><p className={lessons.hint}>칸을 누른 다음 문구를 누르면 그 칸에 들어갑니다.</p><div className={plan.chips}>
      {nextPlans.map(item=><button type="button" key={item.name} className={plan.next} onClick={()=>insert(item.text)}><small>{item.name} 일지의 다음 계획</small>{item.text}</button>)}
      {phrases.map(phrase=><button type="button" key={phrase} onClick={()=>insert(phrase)}>{phrase}</button>)}
     </div></div>}
     {message&&<p role="status" className={plan.message}>{message}</p>}
    </div>}
-   <div style={{overflowX:'auto',marginTop:14}}><table style={{borderCollapse:'collapse',width:'100%',minWidth:Math.max(days.length>1?640:0,days.length*230)}}><tbody>
-    {weeks.map((week,weekIndex)=><Fragment key={week}>
-     <tr style={{background:'#e7e4e7'}}><th style={cellStyle}>교육일 · {weekIndex+1}주</th>{days.map(day=>{const date=addDays(week,(day+6)%7);return <th key={day} style={cellStyle}>{date.startsWith(month)?`${Number(month.slice(5))}월 ${Number(date.slice(8))}일`:''}</th>;})}</tr>
-     <tr><th style={cellStyle}>요일</th>{days.map(day=><th key={day} style={cellStyle}>{weekdayNames[day]}</th>)}</tr>
-     <tr><th style={cellStyle}>트레이닝 내용</th>{days.map(day=>{const items=on(week,day);return <td key={day} style={{...cellStyle,verticalAlign:'top',minHeight:110}}>{items.length?items.map(cell=><div key={cell.id} style={{padding:'5px 0'}}>{cell.canEdit?<textarea className={`${styles.input} ${plan.cell} ${changed.includes(cell)?plan.changed:''}`} aria-label={`${cell.date} ${cell.time} 수업 내용`} rows={4} maxLength={2000} value={text(cell)} onFocus={()=>setFocused(cell.id)} onChange={event=>{const next=event.target.value;setEdits(previous=>({...previous,[cell.id]:next}));}}/>:<p style={{whiteSpace:'pre-wrap'}}>{cell.content||'미작성'}</p>}</div>):<span style={{color:'#978c94'}}>수업 없음</span>}</td>;})}</tr>
-     <tr><th style={cellStyle}>트레이너</th>{days.map(day=><td key={day} style={cellStyle}>{on(week,day).map(cell=>cell.teacher).join(' · ')}</td>)}</tr>
-    </Fragment>)}
-   </tbody></table></div>
+   <div className={plan.scroll}><table className={plan.table} style={{minWidth:Math.max(days.length>1?640:0,days.length*230)}}>
+    {weeks.map((week,weekIndex)=><tbody key={week}>
+     <tr className={plan.dates}><th scope="row">교육일<small>{weekIndex+1}주</small></th>{days.map(day=>{const date=addDays(week,(day+6)%7);return <th key={day}>{date.startsWith(month)?`${Number(month.slice(5))}월 ${Number(date.slice(8))}일`:''}</th>;})}</tr>
+     <tr className={plan.weekdays}><th scope="row">요일</th>{days.map(day=><td key={day}>{weekdayNames[day]}</td>)}</tr>
+     <tr><th scope="row">트레이닝 내용</th>{days.map(day=>{const items=on(week,day);return <td key={day} className={items.length?plan.content:plan.none}>{items.length?items.map(cell=><div key={cell.id}>{cell.canEdit?<textarea className={`${plan.cell} ${changed.includes(cell)?plan.changed:''}`} placeholder="내용 적기" aria-label={`${cell.date} ${cell.time} 수업 내용`} rows={3} maxLength={2000} value={text(cell)} onFocus={()=>setFocused(cell.id)} onChange={event=>{const next=event.target.value;setEdits(previous=>({...previous,[cell.id]:next}));}}/>:<p style={{whiteSpace:'pre-wrap'}}>{cell.content||'미작성'}</p>}</div>):'수업 없음'}</td>;})}</tr>
+     <tr className={plan.trainers}><th scope="row">트레이너</th>{days.map(day=><td key={day}>{on(week,day).map(cell=>cell.teacher).join(' · ')}</td>)}</tr>
+    </tbody>)}
+   </table></div>
    {editable&&<div className={plan.bar}><ActionForm action={savePlans} className={plan.save}>
     <input type="hidden" name="classId" value={classId}/>
     {changed.map(cell=><input key={cell.id} type="hidden" name={`content_${cell.id}`} value={text(cell)}/>)}
-    <button className={lessons.save} disabled={!unsaved}>{unsaved?`바뀐 ${changed.length}칸 모두 저장`:'바뀐 내용 없음'}</button>
-    {unsaved&&<button type="button" className={`${styles.btn} ${styles.ghost}`} onClick={()=>{setEdits({});setMessage('저장된 내용으로 되돌렸습니다.');}}>되돌리기</button>}
+    <button className={plan.button} disabled={!unsaved}>{unsaved?`바뀐 ${changed.length}칸 모두 저장`:'바뀐 내용 없음'}</button>
+    {unsaved&&<button type="button" className={plan.soft} onClick={()=>{setEdits({});setMessage('저장된 내용으로 되돌렸습니다.');}}>되돌리기</button>}
    </ActionForm></div>}
   </>}
  </>;
 }
-const cellStyle={border:'1px solid #7d777c',padding:8,textAlign:'center' as const,color:'#221d21'};

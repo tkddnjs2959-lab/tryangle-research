@@ -2,6 +2,7 @@ import ClassDetails from './ClassDetails';
 import CurriculumEditor, { type Cell } from './CurriculumEditor';
 import { loadCurriculumHelp } from '@/lib/curriculum-help';
 import styles from '../admin/admin.module.css';
+import plan from './curriculum.module.css';
 
 type Session={id:string;student_id:string;lesson_date:string;start_time:string;teacher_name:string};
 type Plan={class_id:string;lesson_date:string;start_time:string;teacher_name:string;content:string};
@@ -16,8 +17,8 @@ export default async function CurriculumCalendar({month,classes,sessions,plans,n
   const cells:Cell[]=unique.map(s=>({id:s.id,date:s.lesson_date,time:s.start_time.slice(0,5),teacher:s.teacher_name,canEdit:editor.admin||s.teacher_name===editor.teacher,content:plans.find(p=>p.class_id===c.id&&p.lesson_date===s.lesson_date&&p.start_time===s.start_time&&p.teacher_name===s.teacher_name)?.content??''}));
   const displayName=`${c.student_ids.map(id=>names.get(id)??'학생').join(', ')} (${c.name})`;
   const filled=cells.filter(cell=>cell.content).length;
-  return <details key={c.id} style={{border:'1px solid #eadde5',borderRadius:12,padding:14,margin:'12px 0'}}><summary style={{cursor:'pointer',fontWeight:800,fontSize:18}}>{displayName} <small style={{color:filled<cells.length?'#a7295b':'#23633a',fontSize:13}}>{filled}/{cells.length}회 작성</small></summary>
-   <div style={{paddingTop:16}}>{editor.admin&&<ClassDetails id={c.id} name={c.name} month={month} ids={c.student_ids} notice={c.notice} students={students}/>}
+  return <details key={c.id} className={plan.card}><summary><span>{c.student_ids.map(id=>names.get(id)??'학생').join(', ')}<small>{c.name}</small></span><em data-done={cells.length>0&&filled===cells.length||undefined}>{filled}/{cells.length}회 작성</em></summary>
+   <div className={plan.body}>{editor.admin&&<ClassDetails id={c.id} name={c.name} month={month} ids={c.student_ids} notice={c.notice} students={students}/>}
    <CurriculumEditor classId={c.id} name={displayName} month={month} notice={c.notice} cells={cells}
     sources={help.sources.filter(source=>source.classId!==c.id).map(source=>({id:source.classId,label:`${Number(source.month.slice(5))}월 ${source.studentIds.map(id=>help.names.get(id)??'학생').join(', ')} · ${source.contents.length}회`,contents:source.contents,own:source.studentIds.some(id=>c.student_ids.includes(id))})).sort((a,b)=>Number(b.own)-Number(a.own))}
     phrases={help.phrases} nextPlans={c.student_ids.flatMap(id=>{const text=help.nextPlans.get(id);return text?[{name:names.get(id)??'학생',text}]:[];})}/></div>
