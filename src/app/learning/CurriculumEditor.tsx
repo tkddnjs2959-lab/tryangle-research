@@ -3,11 +3,11 @@ import { useEffect, useState } from 'react';
 import ActionForm from './ActionForm';
 import ExportPlan from './ExportPlan';
 import { savePlans } from './actions';
-import { addDays, weekdayNames, weekdayOf } from '@/lib/lesson-format';
+import { addDays, isClosureText, weekdayNames, weekdayOf } from '@/lib/lesson-format';
 import lessons from '../lessons/lessons.module.css';
 import plan from './curriculum.module.css';
 
-export type Cell={id:string;date:string;time:string;teacher:string;canEdit:boolean;content:string;/** 1:1에서 날짜 대신 보여 주는 회차 */round?:string};
+export type Cell={id:string;date:string;time:string;teacher:string;canEdit:boolean;content:string;/** 출결에 학원 휴강으로 기록된 수업 */closed:boolean;/** 1:1에서 날짜 대신 보여 주는 회차 */round?:string};
 type Source={id:string;label:string;contents:string[];own:boolean};
 
 /** 빈 줄이 있으면 빈 줄로, 없으면 한 줄씩 나눈다. 앞의 '1주차', '2회차', '3.' 같은 번호는 뺀다. */
@@ -47,11 +47,13 @@ export default function CurriculumEditor({classId,name,month,notice,cells,solo,s
  const weeks:string[]=[];
  for(let week=addDays(first,-((weekdayOf(first)+6)%7));week<end;week=addDays(week,7))weeks.push(week);
  const on=(week:string,day:number)=>cells.filter(cell=>cell.date===addDays(week,(day+6)%7));
+ const closed=(cell:Cell)=>cell.closed||isClosureText(text(cell));
+ const trainers=(items:Cell[])=>[...new Set(items.filter(cell=>!closed(cell)).map(cell=>cell.teacher))].join(' · ');
  const editable=cells.some(cell=>cell.canEdit);
  const input=(cell:Cell)=>cell.canEdit?<textarea className={`${plan.cell} ${changed.includes(cell)?plan.changed:''}`} placeholder="내용 적기" aria-label={`${cell.round??`${cell.date} ${cell.time}`} 수업 내용`} rows={3} maxLength={2000} value={text(cell)} onFocus={()=>setFocused(cell.id)} onChange={event=>{const next=event.target.value;setEdits(previous=>({...previous,[cell.id]:next}));}}/>:<p style={{whiteSpace:'pre-wrap'}}>{cell.content||'미작성'}</p>;
 
  return <>
-  <div className={plan.title}><h3>{Number(month.slice(5))}월 수업 계획</h3><ExportPlan name={name} month={month} notice={notice} solo={solo} rows={cells.map(cell=>({...cell,content:text(cell)}))}/></div>
+  <div className={plan.title}><h3>{Number(month.slice(5))}월 수업 계획</h3><ExportPlan name={name} month={month} notice={notice} solo={solo} rows={cells.map(cell=>({...cell,content:text(cell),closed:closed(cell)}))}/></div>
   {notice&&<p className={plan.notice}><b>반 안내</b>{notice}</p>}
   {!cells.length?<p>시간표에 수업을 먼저 배정해 주세요.</p>:<>
    {editable&&<div className={plan.help}>
@@ -66,13 +68,13 @@ export default function CurriculumEditor({classId,name,month,notice,cells,solo,s
    {solo?<table className={`${plan.table} ${plan.rounds}`}><tbody>
     <tr className={plan.dates}><th scope="col">회차</th><th scope="col">트레이닝 내용</th></tr>
     {cells.map(cell=><tr key={cell.id}><th scope="row">{cell.round}</th><td className={plan.content}>{input(cell)}</td></tr>)}
-    <tr className={plan.trainers}><th scope="row">트레이너</th><td>{[...new Set(cells.map(cell=>cell.teacher))].join(' · ')}</td></tr>
+    <tr className={plan.trainers}><th scope="row">트레이너</th><td>{trainers(cells)}</td></tr>
    </tbody></table>:<div className={plan.scroll}><table className={plan.table} style={{minWidth:Math.max(days.length>1?640:0,days.length*230)}}>
     {weeks.map((week,weekIndex)=><tbody key={week}>
      <tr className={plan.dates}><th scope="row">교육일<small>{weekIndex+1}주</small></th>{days.map(day=>{const date=addDays(week,(day+6)%7);return <th key={day}>{date.startsWith(month)?`${Number(month.slice(5))}월 ${Number(date.slice(8))}일`:''}</th>;})}</tr>
      <tr className={plan.weekdays}><th scope="row">요일</th>{days.map(day=><td key={day}>{weekdayNames[day]}</td>)}</tr>
      <tr><th scope="row">트레이닝 내용</th>{days.map(day=>{const items=on(week,day);return <td key={day} className={items.length?plan.content:plan.none}>{items.length?items.map(cell=><div key={cell.id}>{input(cell)}</div>):'수업 없음'}</td>;})}</tr>
-     <tr className={plan.trainers}><th scope="row">트레이너</th>{days.map(day=><td key={day}>{on(week,day).map(cell=>cell.teacher).join(' · ')}</td>)}</tr>
+     <tr className={plan.trainers}><th scope="row">트레이너</th>{days.map(day=><td key={day}>{trainers(on(week,day))}</td>)}</tr>
     </tbody>)}
    </table></div>}
    {editable&&<div className={plan.bar}><ActionForm action={savePlans} className={plan.save}>
