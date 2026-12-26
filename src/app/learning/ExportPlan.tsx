@@ -5,7 +5,9 @@ const weekdays=['일','월','화','수','목','금','토'];
 const weekStart=(date:string)=>{const d=new Date(`${date}T12:00:00Z`);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)};
 const addDays=(date:string,days:number)=>{const d=new Date(`${date}T12:00:00Z`);d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)};
 function wrap(ctx:CanvasRenderingContext2D,value:string,width:number){const lines:string[]=[];for(const paragraph of value.split('\n')){let line='';for(const char of paragraph){if(line&&ctx.measureText(line+char).width>width){lines.push(line);line='';}line+=char;}lines.push(line);}return lines;}
-export default function ExportPlan({name,month,notice,solo,rows}:{name:string;month:string;notice:string;solo:boolean;rows:Row[]}){
+export default function ExportPlan({name,month,notice,solo,rows:all}:{name:string;month:string;notice:string;solo:boolean;rows:Row[]}){
+ // 1:1은 휴강 없이 진행한 수업만 회차로 내보낸다.
+ const rows=solo?all.filter(r=>!r.closed).map((r,index)=>({...r,round:`${index+1}회차`})):all;
  const days=[...new Set(rows.map(r=>new Date(`${r.date}T12:00:00Z`).getUTCDay()))].sort((a,b)=>(a+6)%7-(b+6)%7);
  const weeks:string[]=[];const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
  for(let week=weekStart(`${month}-01`);week<end;week=addDays(week,7))weeks.push(week);
@@ -39,10 +41,9 @@ export default function ExportPlan({name,month,notice,solo,rows}:{name:string;mo
    text(18,700);centered('회차',x0,y,left,dateHeight,'#8c2450');centered('트레이닝 내용',x,y,w-left,dateHeight,'#8c2450');
    ctx.strokeStyle='#eadde4';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+height);ctx.stroke();
    for(const {row,lines,height:h} of rounds){
-    if(row.closed){fill(x0,top,w,h,'#e8e6e8');ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+h);ctx.stroke();}
     ctx.beginPath();ctx.moveTo(x0,top);ctx.lineTo(x0+w,top);ctx.stroke();
-    text(21,800);centered(row.round??'',x0,top,left,h,row.closed?'#5f5a5e':'#8c2450');
-    text(20);lines.forEach((value,index)=>centered(value,x,top+h/2-lines.length*line/2+index*line,w-left,line,row.closed?'#5f5a5e':row.content?'#211b20':'#a3969d'));
+    text(21,800);centered(row.round??'',x0,top,left,h,'#8c2450');
+    text(20);lines.forEach((value,index)=>centered(value,x,top+h/2-lines.length*line/2+index*line,w-left,line,row.content?'#211b20':'#a3969d'));
     top+=h;
    }
    ctx.beginPath();ctx.moveTo(x0,top);ctx.lineTo(x0+w,top);ctx.stroke();
@@ -77,7 +78,7 @@ export default function ExportPlan({name,month,notice,solo,rows}:{name:string;mo
   const h=doc.createElement('h1');h.textContent=`${name} · ${Number(month.slice(5))}월 커리큘럼`;doc.body.append(h);
   const table=doc.createElement('table');doc.body.append(table);
   const add=(row:HTMLTableRowElement,value:string,off:boolean)=>{const cell=row.insertCell();cell.textContent=value;if(off)cell.className='off';};
-  if(solo)for(const {cells,off} of [{cells:['회차','트레이닝 내용'],off:false},...rows.map(r=>({cells:[r.round??'',content([r])],off:r.closed})),{cells:['트레이너',trainers(rows)],off:false}]){const row=table.insertRow();cells.forEach(value=>add(row,value,off));}
+  if(solo)for(const cells of [['회차','트레이닝 내용'],...rows.map(r=>[r.round??'',content([r])]),['트레이너',trainers(rows)]]){const row=table.insertRow();cells.forEach(value=>add(row,value,false));}
   else for(const week of weeks){const dateRow=table.insertRow(),label=dateRow.insertCell();label.textContent='교육일';days.forEach(day=>{const date=addDays(week,(day+6)%7),items=entries(week,day);add(dateRow,date.startsWith(month)?`${Number(date.slice(8))}일 (${weekdays[day]})`:'',closed(items));});const contentRow=table.insertRow();contentRow.insertCell().textContent='트레이닝 내용';days.forEach(day=>add(contentRow,content(entries(week,day)),closed(entries(week,day))));const trainerRow=table.insertRow();trainerRow.insertCell().textContent='트레이너';days.forEach(day=>add(trainerRow,trainers(entries(week,day)),closed(entries(week,day))));}
   if(notice){const p=doc.createElement('p');p.textContent=`안내\n${notice}`;doc.body.append(p);}win.focus();win.print();
  }

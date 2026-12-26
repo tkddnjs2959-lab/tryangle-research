@@ -25,9 +25,8 @@ export default async function CurriculumCalendar({month,classes,sessions,plans,n
   const unique=[...new Map(lessons.map(s=>[`${s.lesson_date}|${s.start_time}|${s.teacher_name}`,s])).values()].sort((a,b)=>a.lesson_date.localeCompare(b.lesson_date)||a.start_time.localeCompare(b.start_time));
   const solo=isPrivate(c);let round=0;
   const all:Cell[]=unique.map(s=>({id:s.id,date:s.lesson_date,time:s.start_time.slice(0,5),teacher:s.teacher_name,canEdit:editor.admin||s.teacher_name===editor.teacher,closed:lessons.filter(l=>l.lesson_date===s.lesson_date&&l.start_time===s.start_time&&l.teacher_name===s.teacher_name).every(l=>closedIds.has(l.id)),content:plans.find(p=>p.class_id===c.id&&p.lesson_date===s.lesson_date&&p.start_time===s.start_time&&p.teacher_name===s.teacher_name)?.content??''}));
-  // 1:1은 휴강과 차감하지 않은 취소를 회차로 세지 않는다. 내용을 쓴 칸은 사라지지 않게 '휴강'으로 남긴다.
-  const skip=(cell:Cell)=>skippedIds.has(cell.id)||isClosureText(cell.content);
-  const cells=!solo?all:all.filter(cell=>!skip(cell)||cell.content).map(cell=>({...cell,round:skip(cell)?'휴강':`${++round}회차`}));
+  // 1:1은 휴강과 차감하지 않은 취소를 보여 주지 않는다. 직접 '휴강'이라고 적은 칸은 다시 고칠 수 있게 입력 화면에만 남긴다.
+  const cells=!solo?all:all.filter(cell=>!skippedIds.has(cell.id)).map(cell=>({...cell,round:isClosureText(cell.content)?'휴강':`${++round}회차`}));
   const displayName=c.student_ids.map(id=>names.get(id)??'학생').join(', ');
   const filled=cells.filter(cell=>cell.content).length;
   return <details key={c.id} className={plan.card}><summary><span>{displayName}<small>{c.name}</small></span><em data-done={cells.length>0&&filled===cells.length||undefined}>{filled}/{cells.length}회 작성</em></summary>
