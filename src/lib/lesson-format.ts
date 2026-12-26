@@ -8,3 +8,5 @@ export const weekdayNames = '일월화수목금토';
 export const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
 export const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
 export const dayLabel = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}(${weekdayNames[weekdayOf(date)]})`;
+/** 커리큘럼 첫 줄에 '휴강', '휴강(신정)', '신정 휴강'처럼 적은 칸인지. '휴강 보강'은 수업이라 뺀다. */
+export const isClosureText = (content: string) => /^휴강(?!\s*보강)|휴강\)?$/.test(content.trim().split('\n')[0].trim());
