@@ -53,6 +53,8 @@
 .table .content p { margin:8px; white-space:pre-wrap; }
 .table .content > div + div { margin-top:8px; }
 .table .none { background:#fcfafb; color:#a3969d; font-size:13px; }
+.rounds { margin-top:16px; }
+.rounds tr:not(.dates) th:first-child { font-size:14px; }
 .cell { display:block; width:100%; min-height:84px; box-sizing:border-box; padding:11px 13px; border:1px solid #ecdfe5; border-radius:11px; background:#fff; color:#211b20; font:inherit; font-size:15px; line-height:1.55; text-align:left; resize:vertical; field-sizing:content; }
 .cell::placeholder { color:#a3969d; }
 .cell:hover { border-color:#d9b3c4; }

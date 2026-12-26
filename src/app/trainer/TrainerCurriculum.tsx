@@ -16,5 +16,5 @@ export default async function TrainerCurriculum({month,teacherName,sessions}:{mo
  const monthSessions=sessions.filter(s=>s.lesson_date.startsWith(month));
  const classes=(classesResult.data??[]).filter(c=>monthSessions.some(s=>s.teacher_name===teacherName&&c.student_ids.includes(s.student_id)));
  const names=new Map(sessions.map(s=>[s.student_id,s.coaching_students?.name??'학생']));
- return <CurriculumCalendar month={month} classes={classes} sessions={monthSessions} plans={plansResult.data??[]} names={names} editor={{admin:false,teacher:teacherName}}/>;
+ return <CurriculumCalendar month={month} classes={classes} sessions={monthSessions} plans={plansResult.data??[]} names={names} privateIds={new Set((allStudents.data??[]).filter(s=>s.lesson_plan?.startsWith('one_')).map(s=>s.id))} editor={{admin:false,teacher:teacherName}}/>;
 }
