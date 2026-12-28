@@ -10,3 +10,15 @@ export const addDays = (date: string, days: number) => new Date(Date.parse(date)
 export const dayLabel = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}(${weekdayNames[weekdayOf(date)]})`;
 /** 커리큘럼 첫 줄에 '휴강', '휴강(신정)', '신정 휴강'처럼 적은 칸인지. '휴강 보강'은 수업이라 뺀다. */
 export const isClosureText = (content: string) => /^휴강(?!\s*보강)|휴강\)?$/.test(content.trim().split('\n')[0].trim());
+
+/** 1:1은 결제 한 번이 4회다. 수업을 4회씩 묶고 1~4회차를 붙인다. used는 이 목록 앞에서 이미 진행한 횟수이고, 휴강은 세지 않는다. */
+export function fourLessonSets<T>(lessons: T[], used: number, isClosed: (lesson: T) => boolean) {
+  const sets: { lesson: T; round: string }[][] = [];
+  let count = used, current = -1;
+  for (const lesson of lessons) {
+    const closed = isClosed(lesson), index = Math.floor((closed ? Math.max(count - 1, used) : count) / 4);
+    if (index !== current) { sets.push([]); current = index; }
+    sets[sets.length - 1].push({ lesson, round: closed ? '휴강' : `${count++ % 4 + 1}회차` });
+  }
+  return sets;
+}
