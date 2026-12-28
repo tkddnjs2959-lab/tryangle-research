@@ -47,8 +47,9 @@ export default function CurriculumEditor({classId,name,month,notice,cells,used,s
 
  const days=[...new Set(cells.map(cell=>weekdayOf(cell.date)))].sort((a,b)=>(a+6)%7-(b+6)%7);
  const first=`${month}-01`,end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
+ // 수업 요일이 모두 다른 달에 있는 주는 빈 표가 되므로 뺀다.
  const weeks:string[]=[];
- for(let week=addDays(first,-((weekdayOf(first)+6)%7));week<end;week=addDays(week,7))weeks.push(week);
+ for(let week=addDays(first,-((weekdayOf(first)+6)%7));week<end;week=addDays(week,7))if(days.some(day=>addDays(week,(day+6)%7).startsWith(month)))weeks.push(week);
  const on=(week:string,day:number)=>cells.filter(cell=>cell.date===addDays(week,(day+6)%7));
  const trainers=(items:Cell[])=>[...new Set(items.filter(cell=>!closed(cell)).map(cell=>cell.teacher))].join(' · ');
  const editable=cells.some(cell=>cell.canEdit);
