@@ -11,7 +11,7 @@ export default function ExportPlan({name,month,notice,used,rows:all}:{name:strin
  const solo=used!==null,rows=solo?all.filter(r=>!r.closed):all,sets=solo?fourLessonSets(rows,used,()=>false):[];
  const days=[...new Set(rows.map(r=>new Date(`${r.date}T12:00:00Z`).getUTCDay()))].sort((a,b)=>(a+6)%7-(b+6)%7);
  const weeks:string[]=[];const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
- for(let week=weekStart(`${month}-01`);week<end;week=addDays(week,7))weeks.push(week);
+ for(let week=weekStart(`${month}-01`);week<end;week=addDays(week,7))if(days.some(day=>addDays(week,(day+6)%7).startsWith(month)))weeks.push(week);
  const entries=(week:string,day:number)=>rows.filter(r=>r.date===addDays(week,(day+6)%7));
  const content=(items:Row[])=>items.map(r=>r.content||(r.closed?'휴강':'수업 내용 준비 중')).join('\n');
  // 휴강한 날은 회색으로 칠하고 트레이너를 적지 않는다.
