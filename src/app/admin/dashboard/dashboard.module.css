@@ -26,6 +26,7 @@
 .teachers th:first-child { padding-left:0; text-align:left; }
 .teachers thead th { border-top:0; padding-top:0; color:#756970; font-size:12px; font-weight:700; }
 .teachers p { margin:0; color:#71666a; font-size:14px; }
+.teachers td small { display:block; margin-top:2px; color:#81767b; font-size:.8em; font-weight:400; }
 .note { margin:16px 0 0; color:#81767b; font-size:12px; line-height:1.5; }
 
 .taskBox { margin:0 0 30px; padding:22px 24px; border:1px solid #e9dfe1; border-radius:18px; background:#fff; }

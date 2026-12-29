@@ -82,8 +82,8 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
     {teacherPnl&&<section className={dashboard.teachers} aria-labelledby="home-teachers">
       <header><h3 id="home-teachers">선생님별 손익</h3><Link href={`${report}#teacher-pnl`}>자세히 보기</Link></header>
       {teacherPnl.teachers.length?<table><thead><tr><th scope="col">선생님</th><th scope="col">수업 금액</th><th scope="col">급여</th><th scope="col">공헌이익</th></tr></thead>
-        <tbody>{teacherPnl.teachers.map(row=><tr key={row.teacher}><th scope="row">{row.teacher}</th><td>{won(row.value)}</td><td>{row.pay===undefined?'기록 없음':won(row.pay)}</td><td><b>{row.pay===undefined?'–':won(row.value-row.pay)}</b></td></tr>)}</tbody></table>:<p>이 달에 배정된 수업이 없습니다.</p>}
+        <tbody>{teacherPnl.teachers.map(row=><tr key={row.teacher}><th scope="row">{row.teacher}</th><td>{won(row.value)}<small>부가세 {won(row.vat)}</small></td><td>{row.pay===undefined?'기록 없음':won(row.pay)}</td><td><b>{row.profit===undefined?'–':won(row.profit)}</b></td></tr>)}</tbody></table>:<p>이 달에 배정된 수업이 없습니다.</p>}
     </section>}
-    <p className={dashboard.note}>월 매출은 그 달 수강분이며 아직 못 받은 금액도 넣습니다. 1:1은 수강권을 시작한 달에 전액 넣습니다.{teacherPnl&&' 영업이익은 월 매출에서 매출 부가세(11분의 1)와 운영비·광고비·급여를 뺀 금액이고, 공헌이익은 수업 금액에서 그 선생님 급여만 뺀 금액이라 부가세는 빼지 않았습니다. 선생님별 수업 금액은 가르친 수업과 예정된 수업을 회당 금액으로 나눈 값이라 합계가 월 매출과 다릅니다.'}</p>
+    <p className={dashboard.note}>월 매출은 그 달 수강분이며 아직 못 받은 금액도 넣습니다. 1:1은 수강권을 시작한 달에 전액 넣습니다.{teacherPnl&&' 영업이익은 월 매출에서 매출 부가세(11분의 1)와 운영비·광고비·급여를 뺀 금액이고, 공헌이익은 수업 금액에서 매출 부가세와 그 선생님 급여만 뺀 금액입니다. 선생님별 수업 금액은 가르친 수업과 예정된 수업을 회당 금액으로 나눈 값이라 합계가 월 매출과 다릅니다.'}</p>
   </main>;
 }
