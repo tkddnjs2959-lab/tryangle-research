@@ -34,16 +34,17 @@ export default async function CoreMetrics({ month, today, canSeePayroll }: { mon
   return <>
     <section className={styles.block} aria-labelledby="teacher-pnl">
       <h2 id="teacher-pnl" className={styles.blockTitle}>{monthLabel} 선생님별 손익</h2>
-      <p className={chart.hint}>실제로 가르친 수업 금액에서 급여를 뺀 금액입니다. 수강료를 회당으로 나눠 수업한 선생님에게 넣고, 휴강과 차감하지 않은 결석은 뺍니다. 임차료·광고비 같은 공통 비용은 빼지 않았습니다.{monthOpen && ' 아직 하지 않은 예정 수업도 포함합니다.'}</p>
+      <p className={chart.hint}>실제로 가르친 수업 금액에서 매출 부가세(11분의 1)와 급여를 뺀 금액입니다. 수강료를 회당으로 나눠 수업한 선생님에게 넣고, 휴강과 차감하지 않은 결석은 뺍니다. 임차료·광고비 같은 공통 비용은 빼지 않았습니다.{monthOpen && ' 아직 하지 않은 예정 수업도 포함합니다.'}</p>
       <div className={chart.teacherPnl}>{teachers.map(row => {
         const pay = row.pay;
         return <article key={row.teacher}>
           <header><strong>{row.teacher}</strong><span>{row.slots}타임 · 학생 {row.students}명 · 전체 수업 금액의 {totalValue ? Math.round(row.value / totalValue * 100) : 0}%</span></header>
           <div className={chart.pnlBar}><span>수업 금액</span><i style={{ width: `${row.value / maxValue * 100}%` }}/><b>{money(row.value)}</b></div>
+          {canSeePayroll && <div className={`${chart.pnlBar} ${chart.pnlPay}`}><span>부가세</span><i style={{ width: `${row.vat / maxValue * 100}%` }}/><b>− {money(row.vat)}</b></div>}
           {canSeePayroll && <div className={`${chart.pnlBar} ${chart.pnlPay}`}><span>급여</span><i style={{ width: `${(pay ?? 0) / maxValue * 100}%` }}/><b>{pay === undefined ? '기록 없음' : `− ${money(pay)}`}</b></div>}
-          <footer>{canSeePayroll && (pay === undefined
+          <footer>{canSeePayroll && (row.profit === undefined
             ? <span>급여 기록이 없어 공헌이익을 계산하지 않았습니다.</span>
-            : <span>공헌이익 <strong className={row.value < pay ? styles.danger : undefined}>{money(row.value - pay)}</strong></span>)}
+            : <span>공헌이익 <strong className={row.profit < 0 ? styles.danger : undefined}>{money(row.profit)}</strong></span>)}
             <small>{row.slots ? `타임당 ${money(row.value / row.slots)}` : '수업 없음'}{monthOpen && ` · 지난 수업 ${money(row.taughtValue)}`}</small></footer>
         </article>;
       })}</div>

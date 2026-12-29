@@ -7,6 +7,7 @@
  */
 const LAST_VAT_MONTH: string | null = null;
 
+/** 매출이나 수업 금액에 들어 있는 부가세. 반올림하지 않으므로 합친 뒤 화면에서 반올림한다. */
 export function salesVat(month: string, sales: number) {
-  return LAST_VAT_MONTH && month > LAST_VAT_MONTH ? 0 : Math.round(sales / 11);
+  return LAST_VAT_MONTH && month > LAST_VAT_MONTH ? 0 : sales / 11;
 }
