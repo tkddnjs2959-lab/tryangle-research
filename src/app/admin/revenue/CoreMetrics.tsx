@@ -1,9 +1,7 @@
 import Link from 'next/link';
-import { db } from '@/lib/supabase';
-import { payrollGross } from '@/lib/payroll';
 import { missingFirstPackage, renewalRate, type Renewal, type RenewalState } from '@/lib/retention';
 import { loadRetentionData } from '@/lib/retention-data';
-import { teacherResults } from '@/lib/teacher-metrics';
+import { loadTeacherPnl } from '@/lib/teacher-pnl';
 import styles from '../admin.module.css';
 import chart from './revenue.module.css';
 
@@ -14,25 +12,12 @@ const stateOrder: RenewalState[] = ['overdue', 'waiting', 'left', 'renewed'];
 
 /** 선생님별 손익과 결제 기준 재등록. 조회만 하며 상단의 상품·선생님 필터는 적용하지 않는다. */
 export default async function CoreMetrics({ month, today, canSeePayroll }: { month: string; today: string; canSeePayroll: boolean }) {
-  const [data, payroll, trainers] = await Promise.all([
-    loadRetentionData(today),
-    canSeePayroll ? db().from('trainer_payroll').select('trainer_id,base_amount,lesson_amount,allowance_amount,bonus_amount').eq('payroll_month', `${month}-01`) : null,
-    canSeePayroll ? db().from('trainer_accounts').select('id,teacher_name') : null,
-  ]);
-  if (payroll?.error || trainers?.error) throw new Error('선생님별 손익 자료를 불러오지 못했습니다.');
+  const data = await loadRetentionData(today);
   const { students, packages, lessons, attendanceById, renewals: all } = data;
 
-  const taught = teacherResults({ month, today, lessons, students: new Map(students.map(row => [row.id, row])), attendance: attendanceById });
-  const teacherByTrainer = new Map((trainers?.data ?? []).map(row => [row.id, row.teacher_name]));
-  const payByTeacher = new Map<string, number>();
-  for (const row of payroll?.data ?? []) {
-    const name = teacherByTrainer.get(row.trainer_id);
-    if (name) payByTeacher.set(name, (payByTeacher.get(name) ?? 0) + payrollGross(row));
-  }
-  const idlePaid = [...payByTeacher.keys()].filter(name => !taught.some(row => row.teacher === name)).map(teacher => ({ teacher, value: 0, taughtValue: 0, slots: 0, students: 0 }));
-  const teachers = [...taught, ...idlePaid];
+  const { teachers } = await loadTeacherPnl({ month, today, canSeePayroll, data });
   const totalValue = teachers.reduce((sum, row) => sum + row.value, 0);
-  const maxValue = Math.max(1, ...teachers.map(row => Math.max(row.value, payByTeacher.get(row.teacher) ?? 0)));
+  const maxValue = Math.max(1, ...teachers.map(row => Math.max(row.value, row.pay ?? 0)));
   const monthOpen = month >= today.slice(0, 7);
 
   const targets = all.filter(row => row.due.startsWith(month));
@@ -51,7 +36,7 @@ export default async function CoreMetrics({ month, today, canSeePayroll }: { mon
       <h2 id="teacher-pnl" className={styles.blockTitle}>{monthLabel} 선생님별 손익</h2>
       <p className={chart.hint}>실제로 가르친 수업 금액에서 급여를 뺀 금액입니다. 수강료를 회당으로 나눠 수업한 선생님에게 넣고, 휴강과 차감하지 않은 결석은 뺍니다. 임차료·광고비 같은 공통 비용은 빼지 않았습니다.{monthOpen && ' 아직 하지 않은 예정 수업도 포함합니다.'}</p>
       <div className={chart.teacherPnl}>{teachers.map(row => {
-        const pay = payByTeacher.get(row.teacher);
+        const pay = row.pay;
         return <article key={row.teacher}>
           <header><strong>{row.teacher}</strong><span>{row.slots}타임 · 학생 {row.students}명 · 전체 수업 금액의 {totalValue ? Math.round(row.value / totalValue * 100) : 0}%</span></header>
           <div className={chart.pnlBar}><span>수업 금액</span><i style={{ width: `${row.value / maxValue * 100}%` }}/><b>{money(row.value)}</b></div>

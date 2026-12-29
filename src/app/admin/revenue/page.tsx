@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
+import { monthlySales, type Sale } from '@/lib/monthly-sales';
 import { openPairDues } from '@/lib/pair-dues';
 import { payrollGross } from '@/lib/payroll';
 import { readAll } from '@/lib/read-all';
@@ -23,7 +24,6 @@ const productNames:Record<string,string>={one_lead:'1:1 대표',one_team:'1:1 �
 type Student={id:string;name:string;status:string;lesson_plan:string|null;homeroom_teacher:string|null;monthly_tuition:number|null;first_start_date:string|null};
 type Registration={student_id:string;service_month:string;paid_date:string|null;tuition:number|null;lesson_plan:string|null;teacher:string|null;deferral_status:string|null;deferral_requested_due_on:string|null};
 type Package={student_id:string;starts_on:string;paid_on:string;amount:number};
-type Revenue={student_id:string;name:string;product:string;teacher:string;service_month:string;paid_on:string|null;amount:number;kind:'pair'|'one'};
 
 export default async function RevenuePage({searchParams}:{searchParams:Promise<{month?:string;product?:string;teacher?:string}>}){
  const me=await currentAdminIdentity();if(!me)redirect('/admin/login');
@@ -53,30 +53,8 @@ export default async function RevenuePage({searchParams}:{searchParams:Promise<{
  const product=Object.hasOwn(productNames,params.product??'')?params.product!:'all';
  const teachers=[...new Set([...students.map(s=>s.homeroom_teacher),...registrations.map(r=>r.teacher)].filter((v):v is string=>Boolean(v)))].sort((a,b)=>a.localeCompare(b,'ko'));
  const teacher=teachers.includes(params.teacher??'')?params.teacher!:'all';
- const selected=(r:Revenue)=> (product==='all'||r.product===product)&&(teacher==='all'||r.teacher===teacher);
- const entries:Revenue[]=[];
- const registrationKey=new Set<string>();
- for(const r of registrations){
-  const s=byStudent.get(r.student_id),plan=r.lesson_plan??s?.lesson_plan??'';
-  if(!plan.startsWith('pair_'))continue;
-  registrationKey.add(`${r.student_id}|${monthOf(r.service_month)}`);
-  if(r.tuition!=null||s?.monthly_tuition!=null)entries.push({student_id:r.student_id,name:s?.name??'학생',product:plan,teacher:r.teacher??s?.homeroom_teacher??'미배정',service_month:monthOf(r.service_month),paid_on:r.paid_date,amount:Number(r.tuition??s?.monthly_tuition),kind:'pair'});
- }
- // A current 2:1 student can be billed before a monthly payment row is created.
- // 어느 달을 조회하든 같은 달의 매출이 같도록 조회 월이 아니라 오늘을 기준으로 채운다.
- const thisMonth=today.slice(0,7),lastBilledMonth=month>thisMonth?month:thisMonth;
- for(const s of students.filter(s=>s.status==='active'&&s.lesson_plan?.startsWith('pair_')&&s.monthly_tuition!=null)){
-  for(let i=0;i<12;i++){
-   const m=`${year}-${String(i+1).padStart(2,'0')}`;
-   const first=s.first_start_date??firstDates.get(s.id);
-   if(m>lastBilledMonth||first&&m<monthOf(first)||registrationKey.has(`${s.id}|${m}`)||!hasSession.has(`${s.id}|${m}`)&&!(m>=thisMonth&&first&&first<=today))continue;
-   entries.push({student_id:s.id,name:s.name,product:s.lesson_plan!,teacher:s.homeroom_teacher??'미배정',service_month:m,paid_on:null,amount:Number(s.monthly_tuition),kind:'pair'});
-  }
- }
- for(const p of packages){
-  const s=byStudent.get(p.student_id);
-  entries.push({student_id:p.student_id,name:s?.name??'학생',product:s?.lesson_plan?.startsWith('one_')?s.lesson_plan:'one_team',teacher:s?.homeroom_teacher??'미배정',service_month:monthOf(p.starts_on),paid_on:p.paid_on,amount:Number(p.amount),kind:'one'});
- }
+ const selected=(r:Sale)=> (product==='all'||r.product===product)&&(teacher==='all'||r.teacher===teacher);
+ const entries=monthlySales({students,registrations,packages,firstDates,lessonMonths:hasSession,months:Array.from({length:12},(_,i)=>`${year}-${String(i+1).padStart(2,'0')}`),viewMonth:month,today});
  const scoped=entries.filter(selected);
  const annual=Array.from({length:12},(_,i)=>{
   const m=`${year}-${String(i+1).padStart(2,'0')}`;
@@ -88,7 +66,7 @@ export default async function RevenuePage({searchParams}:{searchParams:Promise<{
   const payroll=(payrollResult?.data??[]).filter(x=>monthOf(x.payroll_month)===m).reduce((sum,x)=>sum+payrollGross(x),0);
   // 비용은 학원 전체 금액이므로 손익의 매출도 상품·선생님 필터를 적용하지 않는다.
   // 매출은 돈을 받은 달이 아니라 수강 월(1:1은 수강권 시작 월)에 잡고, 아직 못 받은 금액도 포함한다.
-  const total=(rows:Revenue[])=>rows.reduce((sum,r)=>sum+r.amount,0);
+  const total=(rows:Sale[])=>rows.reduce((sum,r)=>sum+r.amount,0);
   const allService=entries.filter(r=>r.service_month===m);
   const sales=total(allService),salesUnpaid=total(allService.filter(r=>!r.paid_on)),cashIn=total(entries.filter(r=>r.paid_on&&monthOf(r.paid_on)===m));
   const cost=operating+payroll;
