@@ -42,8 +42,8 @@ export default async function CoreMetrics({ month, today, canSeePayroll }: { mon
           <div className={chart.pnlBar}><span>수업 금액</span><i style={{ width: `${row.value / maxValue * 100}%` }}/><b>{money(row.value)}</b></div>
           {canSeePayroll && <div className={`${chart.pnlBar} ${chart.pnlPay}`}><span>급여</span><i style={{ width: `${(pay ?? 0) / maxValue * 100}%` }}/><b>{pay === undefined ? '기록 없음' : `− ${money(pay)}`}</b></div>}
           <footer>{canSeePayroll && (pay === undefined
-            ? <span>급여 기록이 없어 남은 금액을 계산하지 않았습니다.</span>
-            : <span>남은 금액 <strong className={row.value < pay ? styles.danger : undefined}>{money(row.value - pay)}</strong></span>)}
+            ? <span>급여 기록이 없어 공헌이익을 계산하지 않았습니다.</span>
+            : <span>공헌이익 <strong className={row.value < pay ? styles.danger : undefined}>{money(row.value - pay)}</strong></span>)}
             <small>{row.slots ? `타임당 ${money(row.value / row.slots)}` : '수업 없음'}{monthOpen && ` · 지난 수업 ${money(row.taughtValue)}`}</small></footer>
         </article>;
       })}</div>
