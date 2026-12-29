@@ -4,7 +4,7 @@
 .monthForm > div { display:flex; gap:8px; }
 .monthForm input { min-height:42px; padding:0 12px; border:1px solid #e6d9db; border-radius:10px; background:#fff; color:#211b20; font:inherit; }
 .monthForm button { min-height:42px; padding:0 18px; border:0; border-radius:10px; background:#211b20; color:#fff; font:inherit; font-weight:800; cursor:pointer; }
-.kpiGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+.kpiGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
 .kpiCard { display:flex; flex-direction:column; min-width:0; min-height:150px; box-sizing:border-box; padding:20px 22px; border:1px solid #e9dfe1; border-radius:18px; background:#fff; box-shadow:0 9px 25px rgba(36,22,29,.035); }
 .kpiLabel { color:#5e5057; font-size:14px; font-weight:800; }
 .kpiValue { margin:13px 0 7px; color:#211b20; font-size:clamp(26px,3vw,38px); line-height:1.1; letter-spacing:-.06em; overflow-wrap:anywhere; }
@@ -16,6 +16,16 @@
 .primary .kpiLabel,.primary .kpiMeta { color:#eadce2; }
 .primary .kpiValue { color:#fff; }
 .primary a { color:#ffb8d1; }
+.teachers { margin:14px 0 0; padding:20px 22px; border:1px solid #e9dfe1; border-radius:18px; background:#fff; }
+.teachers header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px; }
+.teachers h3 { margin:0; color:#5e5057; font-size:14px; font-weight:800; }
+.teachers a { color:#a7295b; font-size:13px; font-weight:800; text-decoration:none; }
+.teachers a:hover { text-decoration:underline; }
+.teachers table { width:100%; border-collapse:collapse; color:#211b20; font-size:15px; font-variant-numeric:tabular-nums; }
+.teachers th,.teachers td { padding:11px 0 11px 12px; border-top:1px solid #f1e8eb; text-align:right; white-space:nowrap; }
+.teachers th:first-child { padding-left:0; text-align:left; }
+.teachers thead th { border-top:0; padding-top:0; color:#756970; font-size:12px; font-weight:700; }
+.teachers p { margin:0; color:#71666a; font-size:14px; }
 .note { margin:16px 0 0; color:#81767b; font-size:12px; line-height:1.5; }
 
 .taskBox { margin:0 0 30px; padding:22px 24px; border:1px solid #e9dfe1; border-radius:18px; background:#fff; }
@@ -77,6 +87,9 @@
   .kpiCard a { padding-top:10px; }
   .kpiValue { margin:8px 0 5px; font-size:22px; }
   .kpiMeta { font-size:12px; }
+  .teachers { margin-top:10px; padding:15px; }
+  .teachers table { font-size:12.5px; letter-spacing:-.03em; }
+  .teachers th,.teachers td { padding-left:6px; }
   .taskBox { margin-bottom:22px; padding:16px; }
   .taskGrid { grid-template-columns:1fr 1fr; gap:8px; }
   .task { padding:12px; }
