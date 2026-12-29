@@ -9,6 +9,7 @@ import { readAll } from '@/lib/read-all';
 import { averagePaidMonths } from '@/lib/retention';
 import { pairAnchors } from '@/lib/tuition-recurring';
 import { loadPrivatePaymentSchedule } from '@/lib/private-payment-server';
+import { salesVat } from '@/lib/vat';
 import AdminTabs from '../AdminTabs';
 import CoreMetrics from './CoreMetrics';
 import StudentFlow from './StudentFlow';
@@ -69,8 +70,8 @@ export default async function RevenuePage({searchParams}:{searchParams:Promise<{
   const total=(rows:Sale[])=>rows.reduce((sum,r)=>sum+r.amount,0);
   const allService=entries.filter(r=>r.service_month===m);
   const sales=total(allService),salesUnpaid=total(allService.filter(r=>!r.paid_on)),cashIn=total(entries.filter(r=>r.paid_on&&monthOf(r.paid_on)===m));
-  const cost=operating+payroll;
-  return {month:m,billed:service.reduce((sum,r)=>sum+r.amount,0),received:paid.reduce((sum,r)=>sum+r.amount,0),unpaid:service.filter(r=>!r.paid_on).reduce((sum,r)=>sum+r.amount,0),sales,salesUnpaid,cashIn,operating,trainerExpense,payroll,cost,profit:sales-cost};
+  const cost=operating+payroll,vat=salesVat(m,sales);
+  return {month:m,billed:service.reduce((sum,r)=>sum+r.amount,0),received:paid.reduce((sum,r)=>sum+r.amount,0),unpaid:service.filter(r=>!r.paid_on).reduce((sum,r)=>sum+r.amount,0),sales,salesUnpaid,cashIn,operating,trainerExpense,payroll,cost,vat,profit:sales-vat-cost};
  });
  const selectedMonth=annual.find(x=>x.month===month)!;
  const monthEntries=scoped.filter(r=>r.service_month===month);
@@ -110,16 +111,17 @@ export default async function RevenuePage({searchParams}:{searchParams:Promise<{
  const link=(m:string)=>`/admin/revenue?month=${m}&product=${product}&teacher=${encodeURIComponent(teacher)}`;
  return <main className={styles.page}><header className={styles.topbar}><div><div className={styles.brand}>JAUT 매체연기</div><h1 className={styles.h1}>손익 보고</h1></div></header><AdminTabs active="revenue"/>
   <section className={chart.controls}><Link href={link(addMonth(month,-1))} aria-label="이전 달">‹</Link><strong>{month.slice(0,4)}년 {Number(month.slice(5))}월</strong><Link href={link(addMonth(month,1))} aria-label="다음 달">›</Link><form><label>조회 월<input type="month" name="month" defaultValue={month}/></label><label>상품<select name="product" defaultValue={product}><option value="all">전체</option>{Object.entries(productNames).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><label>담당 선생님<select name="teacher" defaultValue={teacher}><option value="all">전체</option>{teachers.map(t=><option key={t}>{t}</option>)}</select></label><button className={styles.btn}>적용</button></form></section>
-  <section className={styles.block} aria-labelledby="pnl"><h2 id="pnl" className={styles.blockTitle}>{Number(month.slice(5))}월 손익</h2><p className={chart.hint}>월 매출에서 비용을 뺀 금액입니다. 월 매출은 그 달 수강분 금액이라 다음 달분을 미리 받은 돈은 빼고, 아직 못 받은 금액은 넣습니다. 1:1 수강권은 시작한 달에 전액 넣습니다. 학원 전체 기준이며 아래 상품·선생님 필터는 적용하지 않습니다.</p>
+  <section className={styles.block} aria-labelledby="pnl"><h2 id="pnl" className={styles.blockTitle}>{Number(month.slice(5))}월 손익</h2><p className={chart.hint}>월 매출에서 매출 부가세와 비용을 뺀 금액입니다. 부가세는 수강료에 포함된 것으로 보고 매출의 11분의 1을 뺍니다. 월 매출은 그 달 수강분 금액이라 다음 달분을 미리 받은 돈은 빼고, 아직 못 받은 금액은 넣습니다. 1:1 수강권은 시작한 달에 전액 넣습니다. 학원 전체 기준이며 아래 상품·선생님 필터는 적용하지 않습니다.</p>
    <div className={chart.pnl}>
     <div><span>월 매출</span><strong>{money(selectedMonth.sales)}</strong><small>미납 {money(selectedMonth.salesUnpaid)} 포함</small><small>이달 실제 받은 돈 {money(selectedMonth.cashIn)}</small></div>
+    <div><span>− 매출 부가세</span><strong>{money(selectedMonth.vat)}</strong><small>월 매출의 11분의 1</small></div>
     <div><span>− 운영비·광고</span><strong>{money(selectedMonth.operating)}</strong><Link href={`/admin/operations/costs?month=${month}`}>비용 내역</Link></div>
     {canSeePayroll?<div><span>− 급여(공제 전)</span><strong>{money(selectedMonth.payroll)}</strong><Link href={`/admin/payroll?month=${month}`}>급여 내역</Link></div>:<div><span>급여</span><strong>제외</strong><small>열람 권한 없음</small></div>}
     <div className={chart.pnlTotal}><span>= 영업이익</span><strong>{money(selectedMonth.profit)}</strong>{previousMonth&&<small>전월 {money(previousMonth.profit)}</small>}</div>
    </div>
    {selectedMonth.operating===0&&<p className={styles.warn}>이 달에 입력된 운영비가 없어 영업이익이 실제보다 크게 보입니다. 임차료 등 비용을 먼저 입력해 주세요.</p>}
    {selectedMonth.payroll>0&&selectedMonth.trainerExpense>0&&<p className={styles.warn}>급여 {money(selectedMonth.payroll)}과 비용의 ‘트레이너 인건비’ {money(selectedMonth.trainerExpense)}이 함께 빠졌습니다. 같은 금액이라면 비용 쪽을 삭제해 주세요.</p>}
-   <div className={chart.costTrend} role="img" aria-label="월별 매출과 비용 비교">{annual.map(x=>{const scale=Math.max(1,...annual.map(v=>Math.max(v.sales,v.cost)));return <div key={x.month} title={`${x.month} · 매출 ${money(x.sales)} · 비용 ${money(x.cost)} · 영업이익 ${money(x.profit)}`}><div className={chart.costBars}><i style={{height:`${x.sales/scale*100}%`}}/><b style={{height:`${x.cost/scale*100}%`}}/></div><small>{Number(x.month.slice(5))}월</small></div>})}</div><div className={chart.legend}><span><i className={chart.receiptDot}/>월 매출</span><span><i className={chart.costDot}/>비용{canSeePayroll?'(급여 포함)':'(급여 제외)'}</span></div></section>
+   <div className={chart.costTrend} role="img" aria-label="월별 매출(부가세 제외)과 비용 비교">{annual.map(x=>{const scale=Math.max(1,...annual.map(v=>Math.max(v.sales-v.vat,v.cost)));return <div key={x.month} title={`${x.month} · 매출 ${money(x.sales)} · 매출 부가세 ${money(x.vat)} · 비용 ${money(x.cost)} · 영업이익 ${money(x.profit)}`}><div className={chart.costBars}><i style={{height:`${(x.sales-x.vat)/scale*100}%`}}/><b style={{height:`${x.cost/scale*100}%`}}/></div><small>{Number(x.month.slice(5))}월</small></div>})}</div><div className={chart.legend}><span><i className={chart.receiptDot}/>월 매출(부가세 제외)</span><span><i className={chart.costDot}/>비용{canSeePayroll?'(급여 포함)':'(급여 제외)'}</span></div></section>
   {me.role==='owner'&&<p className={chart.hint}><Link href="/admin/revenue/students">학생별 총 매출과 공헌이익 보기</Link> · 대표만 볼 수 있습니다.</p>}
   <CoreMetrics month={month} today={today} canSeePayroll={canSeePayroll}/>
   <StudentFlow month={month} today={today} canEdit={canSeePayroll}/>
