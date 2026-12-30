@@ -19,17 +19,15 @@ export async function ensureRecurringSchedule(from:string,to:string,scope?:{stud
  let studentQuery=client.from('coaching_students').select('id,lesson_plan,first_start_date,weekly_schedule,status').neq('status','archived');
  if(scope?.studentId)studentQuery=studentQuery.eq('id',scope.studentId);
  if(scope?.teacher)studentQuery=studentQuery.or(`homeroom_teacher.eq.${scope.teacher},assistant_teacher.eq.${scope.teacher}`);
- const [studentsResult,sessionsResult,exceptionsResult,clearedResult,closuresResult,partnerPlansResult,versionsResult]=await Promise.all([
+ const [studentsResult,sessionsResult,exceptionsResult,clearedResult,closuresResult,versionsResult]=await Promise.all([
   studentQuery.limit(5000),
   client.from('lesson_sessions').select('id,student_id,lesson_date,start_time,end_time,teacher_name,schedule_source,recurrence_key').gte('lesson_date',from).lt('lesson_date',to).limit(10000),
   client.from('schedule_week_exceptions').select('student_id,week_start,slot_key').gte('week_start',mondayOf(from)).lt('week_start',to).limit(10000),
   client.from('schedule_cleared_weeks').select('week_start').gte('week_start',mondayOf(from)).lt('week_start',to),
   client.from('schedule_period_closures').select('period_type,period_key').limit(2000),
-  client.from('coaching_students').select('id,lesson_plan').eq('status','active').limit(5000),
   client.from('student_weekly_schedule_versions').select('student_id,effective_on,slots').lte('effective_on',to).order('effective_on').limit(10000),
  ]);
- if(studentsResult.error||sessionsResult.error||exceptionsResult.error||clearedResult.error||closuresResult.error||partnerPlansResult.error||versionsResult.error)throw new Error('반복 시간표를 확인하지 못했습니다.');
- const partnerPlans=new Map((partnerPlansResult.data??[]).map(student=>[student.id,student.lesson_plan]));
+ if(studentsResult.error||sessionsResult.error||exceptionsResult.error||clearedResult.error||closuresResult.error||versionsResult.error)throw new Error('반복 시간표를 확인하지 못했습니다.');
  const versions=new Map<string,{effective_on:string;slots:unknown}[]>();
  for(const version of versionsResult.data??[])versions.set(version.student_id,[...(versions.get(version.student_id)??[]),version]);
  const slotsFor=(student:{id:string;weekly_schedule:unknown},day:string):WeeklySlot[]=>{
@@ -79,11 +77,8 @@ export async function ensureRecurringSchedule(from:string,to:string,scope?:{stud
     if(exceptions.has(key))continue;
     desired.add(key);
     if(existingKeys.has(key))continue;
-    const overlapping=sessions.filter(s=>s.lesson_date===day&&s.start_time.slice(0,5)<slot.end&&s.end_time.slice(0,5)>slot.start);
-    if(overlapping.some(s=>s.student_id===student.id))continue;
-    const sameTeacher=overlapping.filter(s=>s.teacher_name===slot.teacher);
-    if(sameTeacher.some(s=>s.start_time.slice(0,5)!==slot.start||s.end_time.slice(0,5)!==slot.end)||sameTeacher.length>=2)continue;
-    if(sameTeacher.length){const partnerPlan=partnerPlans.get(sameTeacher[0].student_id);if(!student.lesson_plan?.startsWith('pair_')||!partnerPlan?.startsWith('pair_'))continue;}
+    if(sessions.some(s=>s.student_id===student.id&&s.lesson_date===day&&s.start_time.slice(0,5)<slot.end&&s.end_time.slice(0,5)>slot.start))continue;
+    // 같은 시간에 선생님의 다른 수업이 있어도 만든다. 빼면 등록한 수업이 시간표에서 사라진다. 겹침은 시간표가 알려 준다.
     const row={student_id:student.id,lesson_date:day,start_time:slot.start,end_time:slot.end,teacher_name:slot.teacher,schedule_source:'recurring' as const,recurrence_key:key};
     candidates.push(row);sessions.push({...row,id:''});existingKeys.add(key);
    }

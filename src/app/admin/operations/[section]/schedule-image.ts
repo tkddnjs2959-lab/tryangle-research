@@ -6,10 +6,13 @@ export function downloadWeekImage(title: string, days: string[], hourLabels: str
   const width = 2100;
   const left = 96;
   const column = (width - left) / 7;
-  const rowHeight = 150;
+  const itemsAt = (day: string, hour: string) => lessons.filter(lesson => lesson.date === day && lesson.start === hour);
+  // 한 시간에 수업이 여러 개면 그 줄을 늘려 모두 그린다.
+  const rowHeights = hourLabels.map(hour => Math.max(150, 10 + 72 * Math.max(...days.map(day => itemsAt(day, hour).length))));
   const top = 145;
+  const rowTops = rowHeights.map((_, row) => top + rowHeights.slice(0, row).reduce((sum, height) => sum + height, 0));
   canvas.width = width;
-  canvas.height = top + hourLabels.length * rowHeight + 48;
+  canvas.height = top + rowHeights.reduce((sum, height) => sum + height, 0) + 48;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('이미지를 만들지 못했습니다.');
   context.fillStyle = '#fff';
@@ -30,10 +33,9 @@ export function downloadWeekImage(title: string, days: string[], hourLabels: str
     context.fillText(day.slice(5) + ' (' + dayName(day) + ')', x + 10, top - 12);
     context.strokeRect(x, top - 38, column, 38);
     hourLabels.forEach((hour, row) => {
-      const y = top + row * rowHeight;
-      context.strokeRect(x, y, column, rowHeight);
-      const items = lessons.filter(lesson => lesson.date === day && lesson.start === hour);
-      items.forEach((lesson, itemIndex) => {
+      const y = rowTops[row];
+      context.strokeRect(x, y, column, rowHeights[row]);
+      itemsAt(day, hour).forEach((lesson, itemIndex) => {
         const cardY = y + 5 + itemIndex * 72;
         context.fillStyle = lesson.teacher === '김유리 T' ? '#d3e3ff' : '#ffd6e6';
         context.fillRect(x + 5, cardY, column - 10, 68);
@@ -50,11 +52,11 @@ export function downloadWeekImage(title: string, days: string[], hourLabels: str
     });
   });
   hourLabels.forEach((hour, row) => {
-    const y = top + row * rowHeight;
+    const y = rowTops[row];
     context.fillStyle = '#422a3a';
     context.font = 'bold 18px sans-serif';
     context.fillText(hour, 13, y + 30);
-    context.strokeRect(0, y, left, rowHeight);
+    context.strokeRect(0, y, left, rowHeights[row]);
   });
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');

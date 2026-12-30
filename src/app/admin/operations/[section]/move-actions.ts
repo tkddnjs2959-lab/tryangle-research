@@ -15,6 +15,8 @@ export type MovedRow = {
   /** 이번 이동으로 새로 만든 주차 예외 */
   exceptions: { week: string; slot: string }[];
   weekly?: { from: Weekly; to: Weekly };
+  /** 옮기기 전 자리에 같은 선생님의 다른 수업이 함께 있었는지 */
+  shared?: boolean;
 };
 export type MoveResult = { ok: boolean; message: string; undo?: MovedRow[] };
 
@@ -113,7 +115,7 @@ async function dayRows(date: string, exclude: string[]): Promise<Taken[]> {
   return rows.data.filter(row => !exclude.includes(row.id)).map(row => ({ student_id: row.student_id, start: row.start_time.slice(0, 5), end: row.end_time.slice(0, 5), teacher: row.teacher_name }));
 }
 
-/** 다음 주부터 같은 요일·시간에 부딪히는 수업이 있으면 막는다. 그대로 두면 자동 배정이 조용히 빠진다. */
+/** 다음 주부터 같은 요일·시간에 부딪히는 수업이 있으면 막는다. 그대로 두면 매주 두 수업이 겹친다. */
 async function requireFutureFree(mover: Mover, date: string, oldSlots: Map<string, string>, pairIds: Set<string>) {
   const nextWeek = plusDays(mondayOf(date), 7);
   const [others, sessions] = await Promise.all([
@@ -167,13 +169,15 @@ export async function moveLessons(input: { ids: string[]; date: string; start: s
     const reason = conflict(mover, await dayRows(date, ids), pairIds);
     if (reason) throw new Error(`${shortDay(date)} ${start}에 ${reason}`);
 
+    const shared = Boolean(conflict({ ...mover, start: oldStart, end: oldEnd }, await dayRows(oldDate, ids), pairIds));
+
     const oldSlots = new Map<string, string>();
     const rows = sessions.data.map((session): MovedRow => {
       const student = students.data.find(row => row.id === session.student_id)!;
       const recurring = session.schedule_source === 'recurring' && session.recurrence_key;
       const oldSlot: string | null = session.recurrence_key?.split('|').at(-1) ?? null;
       const from: Place = { date: oldDate, start: oldStart, end: oldEnd, source: session.schedule_source, key: session.recurrence_key };
-      const base = { id: session.id, studentId: student.id, from };
+      const base = { id: session.id, studentId: student.id, from, shared };
       if (!weekly) return { ...base, to: { date, start, end, source: 'manual', key: null }, exceptions: oldSlot ? [{ week, slot: oldSlot }] : [] };
 
       const today = koreanToday();
@@ -248,7 +252,9 @@ export async function undoMove(rows: MovedRow[]): Promise<MoveResult> {
     }
     const { from } = rows[0];
     const mover: Mover = { students: rows.map(row => row.studentId), pair: rows.every(row => pairIds.has(row.studentId)), start: from.start, end: from.end, teacher: sessions.data[0].teacher_name };
-    if (conflict(mover, await dayRows(from.date, rows.map(row => row.id)), pairIds)) throw new Error(changed);
+    const taken = await dayRows(from.date, rows.map(row => row.id));
+    // 원래 다른 수업과 함께 있던 자리로는 그대로 돌아갈 수 있다. 같은 학생의 수업이 새로 생겼으면 막는다.
+    if (conflict(mover, rows[0].shared ? taken.filter(row => mover.students.includes(row.student_id)) : taken, pairIds)) throw new Error(changed);
     for (const row of rows) await revert(row);
     refresh();
     return { ok: true, message: '원래 시간으로 되돌렸습니다.' };

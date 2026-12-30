@@ -69,6 +69,8 @@ div.phoneOnly { display:none; }
 
 .spot { flex:1; min-width:0; min-height:36px; border:1.5px dashed #8cc7a5; border-radius:14px; background:#e6f7ec; transition:background .15s,color .15s; color:#1a6b43; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
 .card + .spot { flex:0 0 62px; }
+.cell[data-stack] { flex-direction:column; gap:4px; }
+.cell[data-stack] .spot { flex:0 0 36px; }
 .spot:hover { border-style:solid; background:#1a6b43; color:#fff; }
 .spot[data-spot=overlap] { border-color:#e5b567; background:#fffaf0; color:#7a4700; }
 .spot[data-spot=overlap]:hover { background:#8a5200; color:#fff; }
