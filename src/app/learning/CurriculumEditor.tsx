@@ -16,7 +16,7 @@ export function splitPlan(text:string){
  return clean.split(/\n[ \t]*\n/.test(clean)?/\n(?:[ \t]*\n)+/:/\n/).map(part=>part.trim().replace(/^\d{1,2}\s*(?:(?:주차|회차)\s*[:.)-]?|[.)])\s*/,'').trim()).filter(Boolean);
 }
 
-export default function CurriculumEditor({classId,name,month,notice,cells,used,sources,phrases,nextPlans}:{classId:string;name:string;month:string;notice:string;cells:Cell[];/** 1:1에서 이 달 전에 진행한 횟수. 2:1은 null */used:number|null;sources:Source[];phrases:string[];nextPlans:{name:string;text:string}[]}){
+export default function CurriculumEditor({classId,name,month,notice,cells:own,before=[],after=[],used,sources,phrases,nextPlans}:{classId:string;name:string;month:string;notice:string;cells:Cell[];/** 1:1에서 첫 묶음의 지난달 수업과, 마지막 묶음을 4회로 채울 다음 달 수업 */before?:Cell[];after?:Cell[];/** 1:1에서 before 앞에 진행한 횟수(4의 배수). 2:1은 null */used:number|null;sources:Source[];phrases:string[];nextPlans:{name:string;text:string}[]}){
  const [edits,setEdits]=useState<Record<string,string>>({});
  const [focused,setFocused]=useState('');
  const [source,setSource]=useState(sources[0]?.id??'');
@@ -24,6 +24,9 @@ export default function CurriculumEditor({classId,name,month,notice,cells,used,s
  const [message,setMessage]=useState('');
  const text=(cell:Cell)=>edits[cell.id]??cell.content;
  const closed=(cell:Cell)=>cell.closed||isClosureText(text(cell));
+ // 1:1은 달이 바뀌어도 묶음마다 1~4회차가 되도록 앞뒤 달 수업을 이어 붙인다.
+ const cells=[...before,...own];
+ if(used!==null&&own.length){let count=cells.filter(cell=>!closed(cell)).length;for(const cell of after){if(count%4===0)break;cells.push(cell);if(!closed(cell))count++;}}
  const sets=used===null?[]:fourLessonSets(cells,used,closed);
  const roundOf=(cell:Cell)=>sets.flat().find(item=>item.lesson===cell)?.round;
  const changed=cells.filter(cell=>cell.canEdit&&text(cell).trim()!==cell.content);
@@ -70,9 +73,9 @@ export default function CurriculumEditor({classId,name,month,notice,cells,used,s
    </div>}
    {used!==null?<><table className={`${plan.table} ${plan.rounds}`}>{sets.map(set=><tbody key={set[0].lesson.id}>
     <tr className={plan.dates}><th scope="col">회차</th><th scope="col">트레이닝 내용</th></tr>
-    {set.map(({lesson,round})=><tr key={lesson.id}><th scope="row">{round}</th><td className={plan.content}>{input(lesson)}</td></tr>)}
+    {set.map(({lesson,round})=><tr key={lesson.id}><th scope="row">{round}{!lesson.date.startsWith(month)&&<small>{Number(lesson.date.slice(5,7))}월 수업</small>}</th><td className={plan.content}>{input(lesson)}</td></tr>)}
     <tr className={plan.trainers}><th scope="row">트레이너</th><td>{trainers(set.map(item=>item.lesson))}</td></tr>
-   </tbody>)}</table><p className={lessons.hint}>결제 1번인 4회씩 나눕니다. 4회가 안 된 묶음은 다음 달 커리큘럼에서 이어집니다.</p></>:<div className={plan.scroll}><table className={plan.table} style={{minWidth:Math.max(days.length>1?640:0,days.length*230)}}>
+   </tbody>)}</table><p className={lessons.hint}>결제 1번인 4회씩 나눕니다. 달이 바뀌는 묶음은 앞뒤 달 수업까지 함께 보여 주고, 어느 달에서 고쳐도 똑같이 저장됩니다.</p></>:<div className={plan.scroll}><table className={plan.table} style={{minWidth:Math.max(days.length>1?640:0,days.length*230)}}>
     {weeks.map((week,weekIndex)=><tbody key={week}>
      <tr className={plan.dates}><th scope="row">교육일<small>{weekIndex+1}주</small></th>{days.map(day=>{const date=addDays(week,(day+6)%7);return <th key={day}>{date.startsWith(month)?`${Number(month.slice(5))}월 ${Number(date.slice(8))}일`:''}</th>;})}</tr>
      <tr className={plan.weekdays}><th scope="row">요일</th>{days.map(day=><td key={day}>{weekdayNames[day]}</td>)}</tr>
