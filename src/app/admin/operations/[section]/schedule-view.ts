@@ -1,3 +1,5 @@
+import { splitLessons } from '@/lib/lesson-format';
+
 export type Student = { id: string; name: string; lesson_plan: string | null; homeroom_teacher: string | null; assistant_teacher: string | null; first_start_date: string | null };
 export type Session = { id: string; lesson_date: string; start_time: string; end_time: string; teacher_name: string; student_id: string; schedule_source: string | null; recurrence_key: string | null };
 /** 같은 날짜·시간·선생님의 회차를 한 수업으로 묶은 것. */
@@ -40,7 +42,11 @@ export function groupLessons(sessions: Session[], students: Map<string, Student>
     grouped.set(key, [...(grouped.get(key) ?? []), item]);
   }
   const nameOf = (item: Session) => students.get(item.student_id)?.name ?? '학생';
-  return [...grouped.entries()].map(([key, unsorted]) => {
+  const split = [...grouped.entries()].flatMap(([key, rows]) => {
+    const lessons = splitLessons(rows, item => { const student = students.get(item.student_id); return { id: item.student_id, plan: student?.lesson_plan, since: student?.first_start_date }; });
+    return lessons.map((items, index) => ({ key: `${key}|${index}`, unsorted: items, alone: lessons.length === 1 }));
+  });
+  return split.map(({ key, unsorted, alone }) => {
     const items = [...unsorted].sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'ko') || a.student_id.localeCompare(b.student_id));
     const { lesson_date: date, teacher_name: teacher } = items[0];
     const start = items[0].start_time.slice(0, 5);
@@ -50,7 +56,7 @@ export function groupLessons(sessions: Session[], students: Map<string, Student>
       key, items, date, start, teacher, plan, pair,
       end: items[0].end_time.slice(0, 5),
       names: items.map(nameOf),
-      vacancy: pair && items.length === 1,
+      vacancy: pair && items.length === 1 && alone,
       first: items.some(item => date === (students.get(item.student_id)?.first_start_date ?? firstDates[item.student_id])),
       closed: items.every(item => attendance[item.id] === 'closure'),
       missing: `${date} ${start}` <= now ? items.filter(item => students.has(item.student_id) && !attendance[item.id]).map(item => item.id) : [],

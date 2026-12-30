@@ -181,7 +181,7 @@ export default function ScheduleBoard({ month, initialDate, initialNow, sessions
       : <button key={day} type="button" className={board.head} data-off data-today={day === today || undefined} title="눌러서 펼치기" aria-label={`${shortDay(day)} 수업 없는 날, 펼치기`} onClick={() => setOpenDays(previous => [...previous, weekday(day)])}>{dayName(day)}</button>)}
     {hours.map(hour => <div key={hour} className={board.row}>
       <div className={board.hour}>{hour}{partLabel(hour) && <small>{partLabel(hour)}</small>}</div>
-      {week.map(day => wide(day) ? <div key={day} className={board.cell} data-today={day === today || undefined} data-locked={isLocked(day) || undefined} data-over={dropCell === day + hour || undefined}
+      {week.map(day => wide(day) ? <div key={day} className={board.cell} data-today={day === today || undefined} data-locked={isLocked(day) || undefined} data-over={dropCell === day + hour || undefined} data-stack={inWeek.filter(lesson => lesson.date === day && lesson.start === hour && shown(lesson)).length > 1 || undefined}
         onDragOver={event => { if (!move) return; event.preventDefault(); event.dataTransfer.dropEffect = 'move'; if (dropCell !== day + hour) setDropCell(day + hour); }} onDrop={event => { event.preventDefault(); drop(day, hour); }}>
         {cell(day, hour)}
         {day === today && hour === nowRow && !move && <i className={board.now} style={{ top: `${Math.min(100, (Number(nowTime.slice(0, 2)) * 60 + Number(nowTime.slice(3)) - Number(hour.slice(0, 2)) * 60 - Number(hour.slice(3))) / 0.6)}%` }}><span>지금 {nowTime}</span></i>}

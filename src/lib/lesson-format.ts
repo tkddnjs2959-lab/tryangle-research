@@ -4,6 +4,15 @@ export const fitLabels: Record<string, string> = { good: '잘 맞음', soso: '�
 export const teachers = ['이주아 T', '김유리 T'];
 export const isPair = (plan: string | null | undefined) => Boolean(plan?.startsWith('pair_'));
 
+/** 같은 시간에 같은 선생님에게 잡힌 회차를 수업으로 나눈다. 2:1은 먼저 시작한 학생부터 두 명씩, 1:1은 한 명씩이다. */
+export function splitLessons<T>(rows: T[], studentOf: (row: T) => { id: string; plan: string | null | undefined; since: string | null | undefined }): T[][] {
+  const sorted = rows.map(row => ({ row, ...studentOf(row) })).sort((a, b) => (a.since ?? '9999').localeCompare(b.since ?? '9999') || a.id.localeCompare(b.id));
+  const pairs = sorted.filter(item => isPair(item.plan)).map(item => item.row);
+  const lessons = sorted.filter(item => !isPair(item.plan)).map(item => [item.row]);
+  for (let i = 0; i < pairs.length; i += 2) lessons.push(pairs.slice(i, i + 2));
+  return lessons;
+}
+
 export const weekdayNames = '일월화수목금토';
 export const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
 export const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);

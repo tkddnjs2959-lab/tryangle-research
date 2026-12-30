@@ -1,4 +1,5 @@
 import 'server-only';
+import { splitLessons } from './lesson-format';
 import { db } from './supabase';
 
 type Session = { student_id:string; lesson_date:string; start_time:string; teacher_name:string };
@@ -24,7 +25,13 @@ export async function syncLearningClasses(month:string, sessions:Session[], stud
   meetings.get(meeting)!.add(s.student_id);
  }
  const together=new Map<string,Map<string,number>>();
- for(const ids of meetings.values())for(const id of ids){
+ const crowded=[...new Set([...meetings.values()].filter(ids=>ids.size>2).flatMap(ids=>[...ids]))];
+ const starts=crowded.length?await client.from('coaching_students').select('id,first_start_date').in('id',crowded):null;
+ if(starts?.error)throw new Error('학생 시작일을 확인하지 못했습니다.');
+ const since=new Map((starts?.data??[]).map(s=>[s.id as string,s.first_start_date as string|null]));
+ // 한 시간에 수업이 둘이면 수업별로 나눠 짝을 찾는다.
+ const lessons=[...meetings.values()].flatMap(ids=>ids.size>2?splitLessons([...ids],id=>({id,plan:planById.get(id),since:since.get(id)})):[[...ids]]);
+ for(const ids of lessons)for(const id of ids){
   if(!together.has(id))together.set(id,new Map());
   for(const other of ids)if(other!==id)together.get(id)!.set(other,(together.get(id)!.get(other)??0)+1);
  }

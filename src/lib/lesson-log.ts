@@ -1,6 +1,6 @@
 import 'server-only';
 import { db } from './supabase';
-import { addDays } from './lesson-format';
+import { addDays, splitLessons } from './lesson-format';
 import { koreanNow, requireLearning, requireLesson, uuid } from './learning';
 
 export type Script = { id: string; title: string; source: string; mood: string; fits: string; link: string; memo: string; archived: boolean };
@@ -21,11 +21,13 @@ export const cardFields: [keyof StudentCard, string, string][] = [
 export async function lessonGroup(id: string) {
   if (!uuid(id)) throw new Error('수업을 확인해 주세요.');
   const { me, lesson } = await requireLesson(id);
-  const group = await db().from('lesson_sessions').select('id,student_id,coaching_students(name,lesson_plan,level)')
+  const group = await db().from('lesson_sessions').select('id,student_id,coaching_students(name,lesson_plan,level,first_start_date)')
     .eq('lesson_date', lesson.lesson_date).eq('start_time', lesson.start_time).eq('teacher_name', lesson.teacher_name).order('id').limit(10);
   if (group.error) throw new Error('수업을 불러오지 못했습니다.');
-  const students = group.data.map(row => {
-    const student = row.coaching_students as unknown as { name: string; lesson_plan: string | null; level: string | null } | null;
+  type Row = { name: string; lesson_plan: string | null; level: string | null; first_start_date: string | null } | null;
+  const together = splitLessons(group.data, row => { const student = row.coaching_students as unknown as Row; return { id: row.student_id, plan: student?.lesson_plan, since: student?.first_start_date }; }).find(rows => rows.some(row => row.id === id)) ?? [];
+  const students = together.map(row => {
+    const student = row.coaching_students as unknown as Row;
     return { sessionId: row.id as string, id: row.student_id as string, name: student?.name ?? '학생', plan: student?.lesson_plan ?? null, level: student?.level ?? null };
   }).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   return { me, lesson, students, started: `${lesson.lesson_date} ${lesson.start_time}` <= koreanNow() };
@@ -72,7 +74,7 @@ export type LessonSummary = { id: string; date: string; time: string; teacher: s
 
 /** 오늘 수업과 최근 7일 중 일지가 없는 수업. 조회에 실패하면 null. */
 export async function loadLessonSummary(me: Me, today: string): Promise<{ today: LessonSummary[]; missing: LessonSummary[] } | null> {
-  let query = db().from('lesson_sessions').select('id,student_id,lesson_date,start_time,teacher_name,coaching_students(name)').gte('lesson_date', addDays(today, -7)).lte('lesson_date', today);
+  let query = db().from('lesson_sessions').select('id,student_id,lesson_date,start_time,teacher_name,coaching_students(name,lesson_plan,first_start_date)').gte('lesson_date', addDays(today, -7)).lte('lesson_date', today);
   if (!me.admin) query = query.eq('teacher_name', me.teacher);
   const sessions = await query.order('lesson_date').order('start_time').order('id').limit(1000);
   if (sessions.error) return null;
@@ -87,10 +89,19 @@ export async function loadLessonSummary(me: Me, today: string): Promise<{ today:
   if (attendance.error || logs.error || !past) return null;
   const status = new Map(attendance.data.map(row => [row.session_id, row.status]));
   const logged = new Set(logs.data.map(row => row.session_id));
+  const slots = new Map<string, typeof sessions.data>();
+  for (const row of sessions.data) {
+    const key = `${row.lesson_date}|${row.start_time}|${row.teacher_name}`;
+    slots.set(key, [...(slots.get(key) ?? []), row]);
+  }
+  const lessonOf = new Map([...slots.entries()].flatMap(([key, rows]) => splitLessons(rows, row => {
+    const student = row.coaching_students as unknown as { lesson_plan: string | null; first_start_date: string | null } | null;
+    return { id: row.student_id, plan: student?.lesson_plan, since: student?.first_start_date };
+  }).flatMap((lesson, index) => lesson.map(row => [row.id as string, `${key}|${index}`] as const))));
   const group = (rows: typeof sessions.data) => {
     const result = new Map<string, LessonSummary>();
     for (const row of rows) {
-      const key = `${row.lesson_date}|${row.start_time}|${row.teacher_name}`;
+      const key = lessonOf.get(row.id)!;
       const name = (row.coaching_students as unknown as { name: string } | null)?.name ?? '학생';
       const item: LessonSummary = result.get(key) ?? { id: row.id as string, date: row.lesson_date, time: row.start_time.slice(0, 5), teacher: row.teacher_name, names: [], next: [] };
       item.names.push(name);
