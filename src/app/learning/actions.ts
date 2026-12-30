@@ -2,6 +2,7 @@
 import { friendly } from '@/lib/friendly-action';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/supabase';
+import { syncLearningClasses } from '@/lib/sync-learning-classes';
 import { requireLearning, requireLesson, validDate, uuid, koreanToday } from '@/lib/learning';
 const value=(f:FormData,k:string,max=2000)=>{const s=String(f.get(k)??'').trim();if(s.length>max)throw new Error('입력 길이를 확인해 주세요.');return s;};
 const refresh=()=>{revalidatePath('/learning');revalidatePath('/trainer');revalidatePath('/admin/operations/receipts');};
@@ -29,10 +30,24 @@ export const savePlans = friendly(async (f: FormData) => {
   db().from('learning_classes').select('student_ids,month').eq('id',classId).single(),
   db().from('lesson_sessions').select('id,student_id,lesson_date,start_time,teacher_name').in('id',ids),
  ]);
- if(c.error||lessons.error||lessons.data.length!==ids.length||lessons.data.some(l=>!c.data.student_ids.includes(l.student_id)||l.lesson_date.slice(0,7)!==c.data.month.slice(0,7)))throw new Error('시간표가 바뀌었습니다. 새로고침한 뒤 다시 저장해 주세요.');
+ if(c.error||lessons.error||lessons.data.length!==ids.length||lessons.data.some(l=>!c.data.student_ids.includes(l.student_id))||c.data.student_ids.length>1&&lessons.data.some(l=>l.lesson_date.slice(0,7)!==c.data.month.slice(0,7)))throw new Error('시간표가 바뀌었습니다. 새로고침한 뒤 다시 저장해 주세요.');
  if(!me.admin&&lessons.data.some(l=>l.teacher_name!==me.teacher))throw new Error('담당 수업만 수정할 수 있습니다.');
+ // 1:1은 4회 묶음이 달을 넘길 수 있어, 다른 달 수업은 그 달의 반에 저장한다.
+ const classOf=new Map([[c.data.month.slice(0,7),classId]]);
+ for(const month of new Set(lessons.data.map(l=>l.lesson_date.slice(0,7)))){
+  if(classOf.has(month))continue;
+  const student=c.data.student_ids[0],find=()=>db().from('learning_classes').select('id,student_ids').eq('month',month+'-01').contains('student_ids',[student]).limit(1);
+  let other=await find();
+  if(!other.error&&!other.data.length){
+   const info=await db().from('coaching_students').select('id,lesson_plan').eq('id',student).single();
+   if(info.error)throw new Error('학생을 확인해 주세요.');
+   await syncLearningClasses(month,lessons.data,[info.data]);other=await find();
+  }
+  if(other.error||other.data[0]?.student_ids.length!==1)throw new Error(`${Number(month.slice(5))}월 반 배정이 달라 저장하지 못했습니다. ${Number(month.slice(5))}월 커리큘럼에서 적어 주세요.`);
+  classOf.set(month,other.data[0].id);
+ }
  const now=new Date().toISOString();
- const result=await db().from('learning_plans').upsert(lessons.data.map(l=>({class_id:classId,lesson_date:l.lesson_date,start_time:l.start_time,teacher_name:l.teacher_name,topic:'',content:value(f,`content_${l.id}`).replace(/\r\n/g,'\n'),preparation:'',updated_at:now})),{onConflict:'class_id,lesson_date,start_time,teacher_name'});
+ const result=await db().from('learning_plans').upsert(lessons.data.map(l=>({class_id:classOf.get(l.lesson_date.slice(0,7))!,lesson_date:l.lesson_date,start_time:l.start_time,teacher_name:l.teacher_name,topic:'',content:value(f,`content_${l.id}`).replace(/\r\n/g,'\n'),preparation:'',updated_at:now})),{onConflict:'class_id,lesson_date,start_time,teacher_name'});
  if(result.error)throw new Error('커리큘럼을 저장하지 못했습니다.');refresh();
 });
 export const saveAttendance = friendly(async (f: FormData) => {

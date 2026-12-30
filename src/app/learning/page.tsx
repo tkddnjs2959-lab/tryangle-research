@@ -26,7 +26,9 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
  if(me.admin&&search.tab==='billing')redirect(`/admin/operations/receipts?month=${month}&tab=one`);
  const tab=me.admin&&['plans','classes','attendance'].includes(search.tab??'')?search.tab!: 'plans';
  const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,10);
- await ensureRecurringSchedule(month+'-01',end,me.admin?undefined:{teacher:me.teacher??''});
+ // 1:1 마지막 묶음을 4회로 채우려면 다음 달 수업까지 있어야 한다.
+ const planEnd=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))+1,1)).toISOString().slice(0,10);
+ await ensureRecurringSchedule(month+'-01',tab==='plans'?planEnd:end,me.admin?undefined:{teacher:me.teacher??''});
  const client=db();
  const [st,pl,at]=await Promise.all([
   readPages((a,b)=>client.from('coaching_students').select('id,name,lesson_plan,monthly_tuition,homeroom_teacher,assistant_teacher').neq('status','archived').order('name').order('id').range(a,b)),

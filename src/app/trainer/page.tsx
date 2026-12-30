@@ -31,7 +31,7 @@ export default async function TrainerPage({searchParams}:{searchParams:Promise<{
   const nextMonth=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1)).toISOString().slice(0,7);
   const nextFirst=nextMonth+'-01';
   const scheduleStart=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1,-6)).toISOString().slice(0,10);
-  const scheduleEnd=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),8)).toISOString().slice(0,10);
+  const scheduleEnd=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))+(tab==='curriculum'?1:0),tab==='curriculum'?1:8)).toISOString().slice(0,10);
   await ensureRecurringSchedule(scheduleStart,scheduleEnd,tab==='curriculum'?undefined:{teacher:me.teacherName});
   const client=db();
   const [ownedResult,sessionsResult,registrationsResult]=await Promise.all([
