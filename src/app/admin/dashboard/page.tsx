@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { currentAdminIdentity } from '@/lib/admin-auth';
 import { db } from '@/lib/supabase';
 import { lastBackupAt } from '@/lib/backup';
+import { cardFee } from '@/lib/card-fee';
 import { loadAdminTasks } from '@/lib/admin-tasks';
 import { monthlySales } from '@/lib/monthly-sales';
 import { readAll } from '@/lib/read-all';
@@ -54,8 +55,8 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
   const salesOf=(key:string,kind?:'pair'|'one')=>sales.filter(row=>row.service_month===key&&(!kind||row.kind===kind)).reduce((sum,row)=>sum+row.amount,0);
   const monthSales=salesOf(month),delta=monthSales-salesOf(previousMonth);
   const operating=(expensesResult.data??[]).reduce((sum,row)=>sum+Number(row.amount),0)+(adsResult.data??[]).reduce((sum,row)=>sum+Number(row.spend),0);
-  const vat=salesVat(month,monthSales);
-  const profit=monthSales-vat-operating-(teacherPnl?.payrollTotal??0);
+  const vat=salesVat(month,monthSales),fee=cardFee(monthSales);
+  const profit=monthSales-vat-fee-operating-(teacherPnl?.payrollTotal??0);
   const renewalTargets=retention.renewals.filter(row=>row.due.startsWith(month)),renewal=renewalRate(renewalTargets,today);
   const flow=studentFlow({students:allStudents,changes:changesResult.data,firstDates}).filter(event=>event.on.startsWith(month));
   const flowCount=(kind:FlowKind)=>flow.filter(event=>event.kind===kind).length;
@@ -73,7 +74,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
     <div className={dashboard.heading}><h2>{monthLabel} 현황</h2><form className={dashboard.monthForm}><label htmlFor="dashboard-month">조회 월</label><div><input id="dashboard-month" type="month" name="month" defaultValue={month}/><button type="submit">조회</button></div></form></div>
     <div className={dashboard.kpiGrid}>
       <section className={`${dashboard.kpiCard} ${dashboard.primary}`}><span className={dashboard.kpiLabel}>월 매출</span><strong className={dashboard.kpiValue}>{won(monthSales)}</strong><span className={dashboard.kpiMeta}>1:1 {won(salesOf(month,'one'))} · 2:1 {won(salesOf(month,'pair'))}<br/>전월 대비 {delta>0?'+':''}{won(delta)}</span><Link href={report}>손익 보고 보기</Link></section>
-      {teacherPnl&&<section className={dashboard.kpiCard}><span className={dashboard.kpiLabel}>영업이익</span><strong className={dashboard.kpiValue}>{won(profit)}</strong><span className={dashboard.kpiMeta}>매출 부가세 {won(vat)}<br/>{operating?`운영비·광고 ${won(operating)}`:'운영비 입력 전'}<br/>{teacherPnl.payrollTotal?`급여 ${won(teacherPnl.payrollTotal)}`:'급여 입력 전'}</span><Link href={`/admin/operations/costs?month=${month}`}>비용 보기</Link></section>}
+      {teacherPnl&&<section className={dashboard.kpiCard}><span className={dashboard.kpiLabel}>영업이익</span><strong className={dashboard.kpiValue}>{won(profit)}</strong><span className={dashboard.kpiMeta}>매출 부가세 {won(vat)}<br/>카드수수료 {won(fee)}<br/>{operating?`운영비·광고 ${won(operating)}`:'운영비 입력 전'}<br/>{teacherPnl.payrollTotal?`급여 ${won(teacherPnl.payrollTotal)}`:'급여 입력 전'}</span><Link href={`/admin/operations/costs?month=${month}`}>비용 보기</Link></section>}
       <section className={dashboard.kpiCard}><span className={dashboard.kpiLabel}>재등록률</span><strong className={dashboard.kpiValue}>{renewal.rate===null?'집계 전':<>{renewal.rate}<small>%</small></>}</strong><span className={dashboard.kpiMeta}>{renewal.decided?`납부일이 지났거나 그만둔 ${renewal.decided}건 중 ${renewal.renewed}건 결제`:'납부일이 지난 학생 없음'}<br/>이달 대상 {renewalTargets.length}건</span><Link href={`${report}#renewal`}>재등록 대상 보기</Link></section>
       <section className={dashboard.kpiCard}><span className={dashboard.kpiLabel}>신규·퇴원</span><strong className={dashboard.kpiValue}>{flowCount('joined')}<small>명</small> · {flowCount('withdrawn')}<small>명</small></strong><span className={dashboard.kpiMeta}>복귀 {flowCount('returned')}명 · 휴학 {flowCount('leave')}명</span><Link href={`${report}#student-flow`}>학생 변동 보기</Link></section>
       <section className={dashboard.kpiCard}><span className={dashboard.kpiLabel}>2:1 납부 전 금액</span><strong className={dashboard.kpiValue}>{won(outstanding)}</strong><span className={dashboard.kpiMeta}>{unpaidPair.length}명 · 아직 기한 전인 학생 포함</span><Link href={`/admin/operations/receipts?month=${month}&tab=pair&status=unpaid`}>납부 전 학생 보기</Link></section>
@@ -84,6 +85,6 @@ export default async function Page({searchParams}:{searchParams:Promise<{month?:
       {teacherPnl.teachers.length?<table><thead><tr><th scope="col">선생님</th><th scope="col">수업 금액</th><th scope="col">급여</th><th scope="col">공헌이익</th></tr></thead>
         <tbody>{teacherPnl.teachers.map(row=><tr key={row.teacher}><th scope="row">{row.teacher}</th><td>{won(row.value)}<small>부가세 {won(row.vat)}</small></td><td>{row.pay===undefined?'기록 없음':won(row.pay)}</td><td><b>{row.profit===undefined?'–':won(row.profit)}</b></td></tr>)}</tbody></table>:<p>이 달에 배정된 수업이 없습니다.</p>}
     </section>}
-    <p className={dashboard.note}>월 매출은 그 달 수강분이며 아직 못 받은 금액도 넣습니다. 1:1은 수강권을 시작한 달에 전액 넣습니다.{teacherPnl&&' 영업이익은 월 매출에서 매출 부가세(11분의 1)와 운영비·광고비·급여를 뺀 금액이고, 공헌이익은 수업 금액에서 매출 부가세와 그 선생님 급여만 뺀 금액입니다. 선생님별 수업 금액은 가르친 수업과 예정된 수업을 회당 금액으로 나눈 값이라 합계가 월 매출과 다릅니다.'}</p>
+    <p className={dashboard.note}>월 매출은 그 달 수강분이며 아직 못 받은 금액도 넣습니다. 1:1은 수강권을 시작한 달에 전액 넣습니다.{teacherPnl&&' 영업이익은 월 매출에서 매출 부가세(11분의 1), 카드수수료(0.4%), 운영비·광고비·급여를 뺀 금액이고, 공헌이익은 수업 금액에서 매출 부가세와 그 선생님 급여만 뺀 금액입니다. 선생님별 수업 금액은 가르친 수업과 예정된 수업을 회당 금액으로 나눈 값이라 합계가 월 매출과 다릅니다.'}</p>
   </main>;
 }
